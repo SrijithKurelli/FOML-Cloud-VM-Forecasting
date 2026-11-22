@@ -53,16 +53,17 @@ METRICS_DIR = ROOT / "results/metrics"
 
 FEATURE_SETS = {
     "memory_only": [1],
-    "cpu_memory": [0, 1],
-    "memory_io_network": [1, 2, 3, 4, 5],
     "all_usage_features": [0, 1, 2, 3, 4, 5],
     "all_9_features": list(range(9)),
 }
 FEATURE_SET_DESCRIPTIONS = {
-    "memory_only": "Autoregressive memory history only",
-    "cpu_memory": "Memory history plus CPU utilisation",
-    "memory_io_network": "Memory history plus disk and network throughput",
-    "all_9_features": "All resource-use and capacity features",
+    "memory_only": "Memory history only (autoregressive input)",
+    "all_usage_features": (
+        "CPU, memory, disk and network usage; excludes capacity features"
+    ),
+    "all_9_features": (
+        "All six usage features plus CPU and memory capacity information"
+    ),
 }
 
 SEED = 42
@@ -791,14 +792,16 @@ def run_paired_bootstrap(
     per_vm: pd.DataFrame,
     n_bootstrap: int,
 ) -> pd.DataFrame:
-    reference = "all_9_features"
-    reduced_sets = [
-        "memory_only",
-        "cpu_memory",
-        "memory_io_network",
-        "all_usage_features",
+    # Three nested contrasts answer two questions:
+    # 1) Do other usage signals improve over memory history alone?
+    # 2) Do capacity features add value beyond resource usage?
+    # The direct full-vs-memory contrast is also retained.
+    comparisons = [
+        ("all_usage_features", "memory_only"),
+        ("all_9_features", "all_usage_features"),
+        ("all_9_features", "memory_only"),
     ]
-    family_size = len(reduced_sets) * len(HORIZONS)
+    family_size = len(comparisons) * len(HORIZONS)
     tail_probability = 0.05 / (2.0 * family_size)
     rng = np.random.default_rng(SEED)
     rows: list[dict[str, Any]] = []
@@ -810,7 +813,7 @@ def run_paired_bootstrap(
         pivot = horizon_data.pivot(
             index="vm_id", columns="feature_set", values="MAE_GB"
         )
-        expected_columns = set([reference, *reduced_sets])
+        expected_columns = set(FEATURE_SETS)
         if set(pivot.columns) != expected_columns:
             raise ValueError(
                 f"Feature-set result mismatch at {horizon_minutes}m: "
@@ -822,11 +825,11 @@ def run_paired_bootstrap(
                 f"{horizon_minutes}m; got {len(pivot)}."
             )
 
-        all_feature_mae = pivot[reference].to_numpy(dtype=np.float64)
-        for reduced_set in reduced_sets:
-            reduced_mae = pivot[reduced_set].to_numpy(dtype=np.float64)
-            # Positive means the all-feature model has lower per-VM MAE.
-            differences = reduced_mae - all_feature_mae
+        for richer_set, simpler_set in comparisons:
+            richer_mae = pivot[richer_set].to_numpy(dtype=np.float64)
+            simpler_mae = pivot[simpler_set].to_numpy(dtype=np.float64)
+            # Positive means the richer-input model has lower per-VM MAE.
+            differences = simpler_mae - richer_mae
             indices = rng.integers(
                 0,
                 len(differences),
@@ -843,32 +846,32 @@ def run_paired_bootstrap(
             )
 
             mean_reduction = float(differences.mean())
-            reduced_mean_mae = float(reduced_mae.mean())
+            simpler_mean_mae = float(simpler_mae.mean())
             improvement_pct = (
-                100.0 * mean_reduction / reduced_mean_mae
-                if reduced_mean_mae > 1e-12 else np.nan
+                100.0 * mean_reduction / simpler_mean_mae
+                if simpler_mean_mae > 1e-12 else np.nan
             )
 
             if ci_lower > 0:
-                direction = "all_9_features_better"
+                direction = f"{richer_set}_better"
             elif ci_upper < 0:
-                direction = f"{reduced_set}_better"
+                direction = f"{simpler_set}_better"
             else:
                 direction = "no_significant_difference"
 
             rows.append({
-                "comparison": f"{reference}_vs_{reduced_set}",
-                "reference_feature_set": reference,
-                "reduced_feature_set": reduced_set,
+                "comparison": f"{richer_set}_vs_{simpler_set}",
+                "richer_feature_set": richer_set,
+                "simpler_feature_set": simpler_set,
                 "horizon_minutes": horizon_minutes,
                 "test_vms": len(differences),
                 "bootstrap_repetitions": n_bootstrap,
                 "family_comparisons": family_size,
-                "reduced_set_macro_VM_MAE_GB": reduced_mean_mae,
-                "all_9_macro_VM_MAE_GB": float(all_feature_mae.mean()),
-                "all_9_absolute_MAE_reduction_GB": mean_reduction,
-                "all_9_improvement_vs_reduced_pct": improvement_pct,
-                "VMs_where_all_9_is_better_pct": float(
+                "simpler_macro_VM_MAE_GB": simpler_mean_mae,
+                "richer_macro_VM_MAE_GB": float(richer_mae.mean()),
+                "richer_absolute_MAE_reduction_GB": mean_reduction,
+                "richer_improvement_vs_simpler_pct": improvement_pct,
+                "VMs_where_richer_set_is_better_pct": float(
                     100.0 * np.mean(differences > 0)
                 ),
                 "bonferroni_CI_lower_reduction_GB": float(ci_lower),
@@ -880,7 +883,6 @@ def run_paired_bootstrap(
             })
 
     return pd.DataFrame(rows)
-
 
 def main() -> None:
     args = parse_args()
@@ -933,7 +935,7 @@ def main() -> None:
         gc.collect()
 
     per_vm = pd.DataFrame(all_per_vm_rows)
-    expected_rows = 5 * 3 * 171
+    expected_rows = 3 * 3 * 171
     if len(per_vm) != expected_rows:
         raise RuntimeError(
             f"Expected {expected_rows} per-VM rows, found {len(per_vm)}."
