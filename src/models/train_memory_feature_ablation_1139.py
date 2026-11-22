@@ -55,6 +55,7 @@ FEATURE_SETS = {
     "memory_only": [1],
     "cpu_memory": [0, 1],
     "memory_io_network": [1, 2, 3, 4, 5],
+    "all_usage_features": [0, 1, 2, 3, 4, 5],
     "all_9_features": list(range(9)),
 }
 FEATURE_SET_DESCRIPTIONS = {
@@ -795,6 +796,7 @@ def run_paired_bootstrap(
         "memory_only",
         "cpu_memory",
         "memory_io_network",
+        "all_usage_features",
     ]
     family_size = len(reduced_sets) * len(HORIZONS)
     tail_probability = 0.05 / (2.0 * family_size)
@@ -931,7 +933,7 @@ def main() -> None:
         gc.collect()
 
     per_vm = pd.DataFrame(all_per_vm_rows)
-    expected_rows = 4 * 3 * 171
+    expected_rows = 5 * 3 * 171
     if len(per_vm) != expected_rows:
         raise RuntimeError(
             f"Expected {expected_rows} per-VM rows, found {len(per_vm)}."
