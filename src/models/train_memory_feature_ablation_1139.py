@@ -1082,8 +1082,8 @@ def main() -> None:
             macro_VM_MAE_GB=("MAE_GB", "mean"),
             macro_VM_RMSE_GB=("RMSE_GB", "mean"),
             macro_EWMA_MAE_GB=("EWMA_MAE_GB", "mean"),
-            mean_per_VM_improvement_vs_EWMA_pct=(
-                "improvement_vs_EWMA_pct", "mean"
+            median_per_VM_improvement_vs_EWMA_pct=(
+                "improvement_vs_EWMA_pct", "median"
             ),
         )
     )
@@ -1109,16 +1109,17 @@ def main() -> None:
     )
 
     print("\n" + "=" * 78)
-    print("PAIRED VM-LEVEL BOOTSTRAP — ALL NINE VS REDUCED FEATURES")
+    print("PAIRED VM-LEVEL BOOTSTRAP — NESTED FEATURE-SET COMPARISONS")
     print("=" * 78)
     for row in bootstrap.to_dict(orient="records"):
         print(
-            f"{row['reduced_feature_set']:20s} "
+            f"{row['richer_feature_set']:20s} vs "
+            f"{row['simpler_feature_set']:20s} "
             f"{row['horizon_minutes']:2d}m | "
-            f"all-9 reduction={row['all_9_absolute_MAE_reduction_GB']:+.5f} GB | "
+            f"MAE reduction={row['richer_absolute_MAE_reduction_GB']:+.5f} GB | "
             f"corrected CI=[{row['bonferroni_CI_lower_reduction_GB']:+.5f}, "
             f"{row['bonferroni_CI_upper_reduction_GB']:+.5f}] GB | "
-            f"all-9 wins={row['VMs_where_all_9_is_better_pct']:.1f}% | "
+            f"richer wins={row['VMs_where_richer_set_is_better_pct']:.1f}% | "
             f"{row['significance_direction']}"
         )
 
