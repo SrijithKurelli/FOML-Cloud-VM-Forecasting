@@ -298,16 +298,27 @@ def main() -> None:
                     ),
                     "bootstrap_fraction_positive": positive_fraction,
                     "significant_after_target_correction": ci_lower > 0.0,
+                    "significantly_worse_after_target_correction": ci_upper < 0.0,
+                    "significance_direction": (
+                        "better" if ci_lower > 0.0
+                        else "worse" if ci_upper < 0.0
+                        else "no_detected_difference"
+                    ),
                 }
                 baseline_results.append(result)
 
-                marker = "YES" if ci_lower > 0.0 else "no"
+                if ci_lower > 0.0:
+                    marker = "significantly better"
+                elif ci_upper < 0.0:
+                    marker = "significantly worse"
+                else:
+                    marker = "no significant difference"
                 print(
                     f"  {model:13s} {horizon:2d}m | "
                     f"gain={observed_pct:7.3f}% | "
                     f"adj CI=[{ci_lower:7.3f}, {ci_upper:7.3f}] | "
                     f"VMs better={result['VMs_beating_baseline_pct']:5.1f}% | "
-                    f"significant={marker}"
+                    f"result={marker}"
                 )
 
     baseline_output = (
@@ -372,15 +383,26 @@ def main() -> None:
                 ),
                 "bootstrap_fraction_positive": positive_fraction,
                 "tcn_significantly_better_after_correction": ci_lower > 0.0,
+                "tcn_significantly_worse_after_correction": ci_upper < 0.0,
+                "significance_direction": (
+                    "tcn_better" if ci_lower > 0.0
+                    else "tcn_worse" if ci_upper < 0.0
+                    else "no_detected_difference"
+                ),
             }
             pairwise_results.append(row)
-            marker = "YES" if ci_lower > 0.0 else "no"
+            if ci_lower > 0.0:
+                marker = "TCN significantly better"
+            elif ci_upper < 0.0:
+                marker = "TCN significantly worse"
+            else:
+                marker = "no significant difference"
             print(
                 f"  TCN vs {competitor:13s} {horizon:2d}m | "
                 f"gain={observed_pct:7.3f}% | "
                 f"adj CI=[{ci_lower:7.3f}, {ci_upper:7.3f}] | "
                 f"VMs TCN better={row['VMs_where_TCN_is_better_pct']:5.1f}% | "
-                f"TCN significantly better={marker}"
+                f"result={marker}"
             )
 
     pairwise_output = METRICS_DIR / "final_tcn_pairwise_bootstrap_1139_v4.csv"
