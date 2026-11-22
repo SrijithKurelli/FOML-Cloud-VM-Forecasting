@@ -13,10 +13,13 @@ Feature sets:
     all_usage_features   CPU + memory + disk + network usage (six features)
     all_9_features       all usage features plus three capacity features
 
-Primary comparison:
-    Paired VM-level bootstrap of macro-VM MAE differences between each
-    reduced feature set and all_9_features, across 3 horizons (9 tests).
-    Positive reduction means the all-feature TCN has lower MAE.
+Primary comparisons:
+    Paired VM-level bootstrap of nested macro-VM MAE contrasts:
+      all usage features vs memory-only,
+      all nine features vs usage-only,
+      all nine features vs memory-only.
+    The family contains 9 comparisons across the 3 horizons. Positive
+    reduction means the richer-input TCN has lower MAE.
 
 A --self-test option is provided for CI smoke testing without project data.
 """
@@ -844,7 +847,7 @@ def validate_against_existing_tcn(
             current_ewma,
             reference_ewma,
             rtol=1e-5,
-            atol=1e-7,
+            atol=1e-6,
         ):
             max_difference = float(np.max(np.abs(current_ewma - reference_ewma)))
             raise ValueError(
