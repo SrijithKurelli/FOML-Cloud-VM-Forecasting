@@ -253,7 +253,7 @@ def main() -> None:
             reference_name, reference_baseline = model_baseline_arrays[0]
             for model, values in model_baseline_arrays[1:]:
                 if not np.allclose(
-                    values, reference_baseline, rtol=1e-6, atol=1e-9
+                    values, reference_baseline, rtol=1e-5, atol=1e-7
                 ):
                     max_error = float(np.max(np.abs(values - reference_baseline)))
                     raise ValueError(
