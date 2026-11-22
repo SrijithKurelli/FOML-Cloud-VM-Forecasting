@@ -45,6 +45,9 @@ ROOT = Path.cwd()
 DATA_PATH = ROOT / "data/processed/bitbrains_faststorage_1139vm_v3.npz"
 SPLIT_PATH = ROOT / "results/cross_vm_split_1139_v3.json"
 WINDOW_PATH = ROOT / "results/predictions/cross_vm_eval_windows_1139_v3.npz"
+REFERENCE_TCN_METRICS_PATH = (
+    ROOT / "results/metrics/cross_vm_tcn_per_vm_metrics_1139_v3.csv"
+)
 SCALER_CHECKPOINT = ROOT / "checkpoints/cross_vm_lstm_1139/lstm_best.pt"
 
 CHECKPOINT_DIR = ROOT / "checkpoints/memory_feature_ablation_1139"
@@ -218,6 +221,7 @@ def load_project_data() -> dict[str, Any]:
         DATA_PATH,
         SPLIT_PATH,
         WINDOW_PATH,
+        REFERENCE_TCN_METRICS_PATH,
         SCALER_CHECKPOINT,
     ):
         if not path.exists():
@@ -787,6 +791,72 @@ def evaluate_one_feature_set(
     return rows
 
 
+
+def validate_against_existing_tcn(
+    per_vm: pd.DataFrame,
+) -> None:
+    """Prove identical test windows and EWMA baseline to the existing TCN run."""
+    reference = pd.read_csv(
+        REFERENCE_TCN_METRICS_PATH,
+        dtype={"vm_id": str},
+    )
+    reference = reference[
+        (reference["split"] == "test")
+        & (reference["target"] == MEMORY_FEATURE_NAME)
+        & (reference["horizon_minutes"].isin([15, 30, 60]))
+    ].copy()
+
+    if reference.duplicated(["horizon_minutes", "vm_id"]).any():
+        raise ValueError("Existing TCN reference metrics have duplicate test rows.")
+    if len(reference) != 171 * 3:
+        raise ValueError(
+            f"Expected 513 existing TCN test reference rows; found {len(reference)}."
+        )
+
+    reference = reference.set_index(
+        ["horizon_minutes", "vm_id"]
+    ).sort_index()
+    for feature_set_name in FEATURE_SETS:
+        current = per_vm[
+            per_vm["feature_set"] == feature_set_name
+        ].set_index(
+            ["horizon_minutes", "vm_id"]
+        ).sort_index()
+
+        if not current.index.equals(reference.index):
+            raise ValueError(
+                f"{feature_set_name}: test VM/horizon keys differ from "
+                "the existing TCN evaluation."
+            )
+
+        current_samples = current["samples"].to_numpy(dtype=np.int64)
+        reference_samples = reference["samples"].to_numpy(dtype=np.int64)
+        if not np.array_equal(current_samples, reference_samples):
+            raise ValueError(
+                f"{feature_set_name}: test target counts differ from "
+                "the existing TCN evaluation."
+            )
+
+        current_ewma = current["EWMA_MAE_GB"].to_numpy(dtype=np.float64)
+        reference_ewma = reference["baseline_MAE"].to_numpy(dtype=np.float64)
+        if not np.allclose(
+            current_ewma,
+            reference_ewma,
+            rtol=1e-5,
+            atol=1e-7,
+        ):
+            max_difference = float(np.max(np.abs(current_ewma - reference_ewma)))
+            raise ValueError(
+                f"{feature_set_name}: EWMA baseline differs from the "
+                f"existing TCN evaluation (max abs difference "
+                f"{max_difference:.8g})."
+            )
+
+    print(
+        "Reference alignment check: PASSED — all feature sets match the "
+        "existing TCN test VM/horizon keys, sample counts, and EWMA MAEs."
+    )
+
 def run_paired_bootstrap(
     per_vm: pd.DataFrame,
     n_bootstrap: int,
@@ -952,6 +1022,8 @@ def main() -> None:
         raise RuntimeError("Feature sets do not share identical test VM rows.")
     if not (sample_pivot.nunique(axis=1) == 1).all():
         raise RuntimeError("Feature sets were evaluated on different windows.")
+
+    validate_against_existing_tcn(per_vm)
 
     per_vm_path = (
         METRICS_DIR / "memory_feature_ablation_per_vm_1139_v1.csv"
