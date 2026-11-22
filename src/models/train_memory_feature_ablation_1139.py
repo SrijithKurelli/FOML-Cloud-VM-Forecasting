@@ -9,10 +9,9 @@ saved evaluation windows are reused, and validation is used for early
 stopping. The test cohort is evaluated only after each variant is trained.
 
 Feature sets:
-    memory_only          memory history
-    cpu_memory           CPU + memory history
-    memory_io_network    memory + disk + network history
-    all_9_features       all nine resource/capacity features
+    memory_only          memory history only
+    all_usage_features   CPU + memory + disk + network usage (six features)
+    all_9_features       all usage features plus three capacity features
 
 Primary comparison:
     Paired VM-level bootstrap of macro-VM MAE differences between each
@@ -976,8 +975,15 @@ def main() -> None:
             macro_VM_MAE_GB=("MAE_GB", "mean"),
             macro_VM_RMSE_GB=("RMSE_GB", "mean"),
             macro_EWMA_MAE_GB=("EWMA_MAE_GB", "mean"),
-            mean_improvement_vs_EWMA_pct=("improvement_vs_EWMA_pct", "mean"),
+            mean_per_VM_improvement_vs_EWMA_pct=(
+                "improvement_vs_EWMA_pct", "mean"
+            ),
         )
+    )
+    summary["macro_MAE_improvement_vs_EWMA_pct"] = (
+        100.0
+        * (summary["macro_EWMA_MAE_GB"] - summary["macro_VM_MAE_GB"])
+        / summary["macro_EWMA_MAE_GB"].clip(lower=1e-12)
     )
 
     summary_path = (
