@@ -52,7 +52,6 @@ WINDOW_PATH = ROOT / "results/predictions/cross_vm_eval_windows_1139_v3.npz"
 REFERENCE_TCN_METRICS_PATH = (
     ROOT / "results/metrics/cross_vm_tcn_per_vm_metrics_1139_v3.csv"
 )
-SCALER_CHECKPOINT = ROOT / "checkpoints/cross_vm_lstm_1139/lstm_best.pt"
 
 CHECKPOINT_DIR = ROOT / "checkpoints/memory_feature_ablation_1139"
 METRICS_DIR = ROOT / "results/metrics"
@@ -226,7 +225,6 @@ def load_project_data() -> dict[str, Any]:
         SPLIT_PATH,
         WINDOW_PATH,
         REFERENCE_TCN_METRICS_PATH,
-        SCALER_CHECKPOINT,
     ):
         if not path.exists():
             raise FileNotFoundError(
@@ -248,15 +246,6 @@ def load_project_data() -> dict[str, Any]:
     window_file = np.load(WINDOW_PATH, allow_pickle=True)
     valid_mask = window_file["valid_mask"]
     window_file.close()
-
-    checkpoint = torch.load(
-        SCALER_CHECKPOINT,
-        map_location="cpu",
-        weights_only=False,
-    )
-    medians = np.asarray(checkpoint["medians"], dtype=np.float32)
-    scales = np.asarray(checkpoint["scales"], dtype=np.float32)
-    del checkpoint
 
     if X.shape != EXPECTED_DATA_SHAPE:
         raise ValueError(
@@ -312,14 +301,43 @@ def load_project_data() -> dict[str, Any]:
 
     memory_index = feature_names.index(MEMORY_FEATURE_NAME)
 
-    # Match the preprocessing transform used by the completed models.
-    # The medians/IQR scales were fitted on training VMs only.
+    # Reproduce the exact robust-scaling procedure in
+    # train_cross_vm_lstm_1139.py; the checkpoint is not required.
+    # Fit only on training VMs and their first 70% of observations.
     np.maximum(X, 0.0, out=X)
     np.log1p(X, out=X)
+
+    medians = np.zeros(X.shape[2], dtype=np.float32)
+    scales = np.ones(X.shape[2], dtype=np.float32)
     for feature_index in range(X.shape[2]):
+        fit_values = X[
+            train_indices, :train_end, feature_index
+        ].reshape(-1)
+        fit_values = fit_values[np.isfinite(fit_values)]
+        if len(fit_values) == 0:
+            raise ValueError(
+                f"No finite training values for feature "
+                f"{feature_names[feature_index]}"
+            )
+
+        q25, median, q75 = np.quantile(
+            fit_values, [0.25, 0.50, 0.75]
+        )
+        scale = float(q75 - q25)
+        if scale < 1e-6:
+            scale = float(np.std(fit_values))
+        if scale < 1e-6:
+            scale = 1.0
+
+        medians[feature_index] = float(median)
+        scales[feature_index] = scale
         X[:, :, feature_index] = (
             X[:, :, feature_index] - medians[feature_index]
         ) / scales[feature_index]
+
+    print("Recreated training-only robust scaler.")
+    print("Feature medians:", medians)
+    print("Feature IQR/std fallback scales:", scales)
 
     return {
         "X": X,
@@ -980,7 +998,7 @@ def main() -> None:
     print("Forecast horizons (minutes):", [h * 5 for h in HORIZONS])
     print("Lookback: 12 five-minute observations (60 minutes)")
     print("Training stride:", TRAIN_STRIDE)
-    print("Scaler: existing LSTM scaler fitted on training VMs only")
+    print("Scaler: recreated from training VMs/first 70% using LSTM procedure")
     print("Evaluation: identical saved target-valid test windows")
     print("Bootstrap unit: VM; corrections: Bonferroni across 9 comparisons")
 
