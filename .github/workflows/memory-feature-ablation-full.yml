@@ -78,7 +78,10 @@ jobs:
             fi
 
             if [ -n "$expected_md5" ]; then
-              echo "$expected_md5  $archive" | md5sum --check -
+              if ! echo "$expected_md5  $archive" | md5sum --check -; then
+                echo "Mirror checksum verification failed."
+                return 1
+              fi
             fi
 
             if ! unzip -tq "$archive"; then
@@ -87,7 +90,7 @@ jobs:
             fi
 
             local csv_count
-            csv_count=$(unzip -Z1 "$archive" | grep -Eic '\\.csv$' || true)
+            csv_count=$(unzip -Z1 "$archive" | grep -Eic '[.]csv$' || true)
             echo "CSV files in archive: $csv_count"
             if [ "$csv_count" -ne 1250 ]; then
               echo "Archive does not contain the expected 1,250 FastStorage VM CSVs."
@@ -106,7 +109,7 @@ jobs:
           fi
 
           echo "Validated archive source: $source_name"
-          sha256sum "$archive" | tee /tmp/foml-dataset-sha256.txt
+          sha256sum "$archive" | tee results/metrics/experiment_dataset_sha256.txt
 
           mkdir -p "$extract_dir" "$raw_dir"
           unzip -q "$archive" -d "$extract_dir"
@@ -219,6 +222,6 @@ jobs:
             results/metrics/memory_feature_ablation_bootstrap_1139_v1.csv
             results/preprocessing_metadata_1139vm_v3.csv
             results/preprocessing_summary_1139vm_v3.json
-            /tmp/foml-dataset-sha256.txt
+            results/metrics/experiment_dataset_sha256.txt
           if-no-files-found: error
           retention-days: 14
