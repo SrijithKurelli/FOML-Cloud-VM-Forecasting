@@ -29,6 +29,7 @@ import gc
 import json
 import random
 import time
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -1087,11 +1088,26 @@ def main() -> None:
             f"{row['significance_direction']}"
         )
 
-    print("\nSaved:")
+    archive_path = (
+        METRICS_DIR / "memory_feature_ablation_results_1139_v1.zip"
+    )
+    with zipfile.ZipFile(
+        archive_path, mode="w", compression=zipfile.ZIP_DEFLATED
+    ) as archive:
+        for result_path in (
+            per_vm_path,
+            summary_path,
+            training_path,
+            bootstrap_path,
+        ):
+            archive.write(result_path, arcname=result_path.name)
+
+    print("\\nSaved:")
     print("Per-VM metrics:", per_vm_path)
     print("Summary metrics:", summary_path)
     print("Training details:", training_path)
     print("Bootstrap comparisons:", bootstrap_path)
+    print("Combined results ZIP:", archive_path)
     print(
         "\nInterpretation: a positive all-9 reduction means the full "
         "multivariate TCN has lower macro-VM MAE than the reduced-input "
