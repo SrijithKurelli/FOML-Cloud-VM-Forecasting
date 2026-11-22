@@ -1102,7 +1102,7 @@ def main() -> None:
         ):
             archive.write(result_path, arcname=result_path.name)
 
-    print("\\nSaved:")
+    print("\nSaved:")
     print("Per-VM metrics:", per_vm_path)
     print("Summary metrics:", summary_path)
     print("Training details:", training_path)
