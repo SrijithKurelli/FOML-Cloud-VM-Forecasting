@@ -280,6 +280,19 @@ def load_project_data() -> dict[str, Any]:
     ):
         raise ValueError("Train, validation, and test VM indices overlap.")
 
+    if (
+        [str(vm_ids[index]) for index in train_indices]
+        != [str(value) for value in split_config["train_vm_ids"]]
+        or [str(vm_ids[index]) for index in val_indices]
+        != [str(value) for value in split_config["validation_vm_ids"]]
+        or [str(vm_ids[index]) for index in test_indices]
+        != [str(value) for value in split_config["test_vm_ids"]]
+    ):
+        raise ValueError(
+            "Preprocessed VM order does not match the committed split's "
+            "train/validation/test VM IDs."
+        )
+
     train_end = int(split_config["train_target_range"][1])
     val_start, val_end = map(
         int, split_config["validation_target_range"]
