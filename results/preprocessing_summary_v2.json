@@ -1,0 +1,35 @@
+{
+    "dataset": "Bitbrains FastStorage",
+    "alignment": "Global fixed 300-second buckets",
+    "aggregation": "Median per bucket",
+    "selected_vms": 50,
+    "processed_vms": 50,
+    "failed_vms": [],
+    "shape": [
+        50,
+        8640,
+        9
+    ],
+    "features": [
+        "cpu_usage_pct",
+        "memory_usage_gb",
+        "disk_read_log1p",
+        "disk_write_log1p",
+        "network_rx_log1p",
+        "network_tx_log1p",
+        "cpu_cores",
+        "cpu_capacity_mhz",
+        "memory_capacity_gb"
+    ],
+    "targets": [
+        "cpu_usage_pct",
+        "memory_usage_gb"
+    ],
+    "missing_values": 6714,
+    "missing_percentage": 0.1726851851851852,
+    "missing_cpu_targets": 746,
+    "missing_memory_targets": 746,
+    "zero_memory_capacity_rows": 32106,
+    "output_file": "C:\\Users\\sriji\\Desktop\\FOML-Cloud-VM-Forecasting\\data\\processed\\bitbrains_faststorage_50vm_v2.npz",
+    "elapsed_seconds": 5.25
+}

@@ -1,0 +1,71 @@
+{
+    "dataset": "Bitbrains FastStorage",
+    "vm_files_found": 1250,
+    "successfully_audited_vms": 1250,
+    "total_observations": 11221800,
+    "total_missing_cells": 0,
+    "duplicate_timestamps": 452577,
+    "non_monotonic_intervals": 0,
+    "intervals_not_equal_to_300": 1304869,
+    "median_vm_interval": 300.0,
+    "first_timestamp": 1376314846.0,
+    "interpreted_first_timestamp_utc": "2013-08-12T13:40:46+00:00",
+    "timestamp_interpretation": "Likely Unix seconds, despite the header saying [ms]",
+    "most_common_intervals": [
+        {
+            "interval": 300,
+            "count": 9463104
+        },
+        {
+            "interval": 301,
+            "count": 324430
+        },
+        {
+            "interval": 299,
+            "count": 56435
+        },
+        {
+            "interval": 600,
+            "count": 7378
+        },
+        {
+            "interval": 7,
+            "count": 5434
+        },
+        {
+            "interval": 293,
+            "count": 5434
+        },
+        {
+            "interval": 34,
+            "count": 5179
+        },
+        {
+            "interval": 266,
+            "count": 5179
+        },
+        {
+            "interval": 31,
+            "count": 5034
+        },
+        {
+            "interval": 269,
+            "count": 5034
+        }
+    ],
+    "column_names": [
+        "Timestamp [ms]",
+        "CPU cores",
+        "CPU capacity provisioned [MHZ]",
+        "CPU usage [MHZ]",
+        "CPU usage [%]",
+        "Memory capacity provisioned [KB]",
+        "Memory usage [KB]",
+        "Disk read throughput [KB/s]",
+        "Disk write throughput [KB/s]",
+        "Network received throughput [KB/s]",
+        "Network transmitted throughput [KB/s]"
+    ],
+    "audit_errors": [],
+    "elapsed_seconds": 213.74
+}

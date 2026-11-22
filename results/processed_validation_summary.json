@@ -1,0 +1,36 @@
+{
+    "shape": [
+        50,
+        8640,
+        9
+    ],
+    "total_missing_values": 25834,
+    "total_values": 3888000,
+    "missing_percentage": 0.6644547325102881,
+    "infinite_values": 0,
+    "feature_missing_counts": {
+        "cpu_usage_pct": 794,
+        "memory_usage_pct": 19482,
+        "disk_read_log1p": 794,
+        "disk_write_log1p": 794,
+        "network_rx_log1p": 794,
+        "network_tx_log1p": 794,
+        "cpu_cores": 794,
+        "cpu_capacity_mhz": 794,
+        "memory_capacity_gb": 794
+    },
+    "target_missing_counts": {
+        "cpu_usage_pct": 794,
+        "memory_usage_pct": 19482
+    },
+    "target_value_ranges": {
+        "cpu_usage_pct": {
+            "min": 0.0,
+            "max": 114.03333282470703
+        },
+        "memory_usage_pct": {
+            "min": 0.0,
+            "max": 447.18951416015625
+        }
+    }
+}

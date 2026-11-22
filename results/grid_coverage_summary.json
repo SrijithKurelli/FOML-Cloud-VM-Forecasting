@@ -1,0 +1,13 @@
+{
+    "total_vms": 1250,
+    "mean_coverage_pct": 99.79520575696301,
+    "median_coverage_pct": 99.73840848572553,
+    "p10_coverage_pct": 99.67592592592592,
+    "p90_coverage_pct": 99.9537037037037,
+    "vms_coverage_ge_90": 1250,
+    "vms_coverage_ge_95": 1250,
+    "vms_coverage_ge_98": 1250,
+    "vms_coverage_below_90": 0,
+    "vms_coverage_below_80": 0,
+    "mean_active_hours": 688.7790275555554
+}

@@ -1,0 +1,2 @@
+model,best_epoch,best_validation_loss,training_seconds,trainable_parameters,training_examples,validation_monitor_examples,lookback_steps,forecast_steps,training_stride,batch_size,seed
+patchtst,8,0.08946962977866706,2531.6182091236115,439576,393591,109188,12,12,12,512,42

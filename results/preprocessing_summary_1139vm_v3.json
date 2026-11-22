@@ -1,0 +1,36 @@
+{
+    "dataset": "Bitbrains FastStorage",
+    "number_of_vms": 1139,
+    "time_steps_per_vm": 8640,
+    "features": [
+        "cpu_usage_pct",
+        "memory_usage_gb",
+        "disk_read_log1p",
+        "disk_write_log1p",
+        "network_rx_log1p",
+        "network_tx_log1p",
+        "cpu_cores",
+        "cpu_capacity_mhz",
+        "memory_capacity_gb"
+    ],
+    "targets": [
+        "cpu_usage_pct",
+        "memory_usage_gb"
+    ],
+    "interval_seconds": 300,
+    "timestamp_anchor": 1376314846,
+    "array_shape": [
+        1139,
+        8640,
+        9
+    ],
+    "total_values": 88568640,
+    "total_missing_values": 166779,
+    "cpu_missing_values": 18531,
+    "memory_missing_values": 18531,
+    "mean_empty_buckets_per_vm": 16.269534679543458,
+    "max_empty_buckets_per_vm": 30,
+    "total_duplicate_rows_removed": 451683,
+    "processing_seconds": 78.10852646827698,
+    "preprocessing": "Exact duplicate removal, fixed 300-second floor buckets, median aggregation, empty buckets preserved as NaN, no interpolation."
+}

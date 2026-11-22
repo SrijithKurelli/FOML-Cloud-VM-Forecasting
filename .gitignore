@@ -1,0 +1,28 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# IDE and system files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temporary files and archives
+*.log
+*.zip
+.pytest_cache/
+.mypy_cache/
+
+# Data files
+data/raw/
+data/interim/
+data/processed/
+
+# Model checkpoints
+checkpoints/
+
+# Generated predictions
+results/predictions/

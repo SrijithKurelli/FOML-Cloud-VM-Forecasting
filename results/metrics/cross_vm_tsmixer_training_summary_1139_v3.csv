@@ -1,0 +1,2 @@
+model,best_epoch,best_validation_loss,training_seconds,trainable_parameters,training_examples,validation_monitor_examples,lookback_steps,forecast_steps,training_stride,batch_size,seed
+tsmixer,10,0.0901826093572534,464.47175216674805,25358,393591,109188,12,12,12,512,42

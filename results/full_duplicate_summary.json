@@ -1,0 +1,14 @@
+{
+    "total_vms": 1250,
+    "total_original_rows": 11221800,
+    "total_exact_duplicate_rows": 452322,
+    "total_rows_after_exact_dedup": 10769478,
+    "vms_with_exact_duplicates": 121,
+    "vms_with_conflicting_timestamps": 119,
+    "total_conflicting_timestamp_groups": 255,
+    "total_conflicting_extra_rows": 255,
+    "total_unique_timestamps": 10769223,
+    "intervals_299_to_301": 9843969,
+    "intervals_outside_280_to_320": 836459,
+    "elapsed_seconds": 70.08
+}

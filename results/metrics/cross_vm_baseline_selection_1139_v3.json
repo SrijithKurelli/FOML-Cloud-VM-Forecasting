@@ -1,0 +1,50 @@
+{
+    "cpu_usage_pct_15m": {
+        "selected_baseline": "persistence",
+        "validation_scores": {
+            "persistence": 0.8799318367132113,
+            "moving_average": 1.2092399415405033,
+            "ewma": 0.9921531694701674
+        }
+    },
+    "cpu_usage_pct_30m": {
+        "selected_baseline": "persistence",
+        "validation_scores": {
+            "persistence": 1.1311319747102448,
+            "moving_average": 1.4109221390287325,
+            "ewma": 1.220477834799039
+        }
+    },
+    "cpu_usage_pct_60m": {
+        "selected_baseline": "persistence",
+        "validation_scores": {
+            "persistence": 1.5085633292112244,
+            "moving_average": 1.7318146994414048,
+            "ewma": 1.5913631417024654
+        }
+    },
+    "memory_usage_gb_15m": {
+        "selected_baseline": "ewma",
+        "validation_scores": {
+            "persistence": 0.17163318437164554,
+            "moving_average": 0.16963517762794528,
+            "ewma": 0.16001916538828015
+        }
+    },
+    "memory_usage_gb_30m": {
+        "selected_baseline": "ewma",
+        "validation_scores": {
+            "persistence": 0.19109422524118802,
+            "moving_average": 0.1851448127735207,
+            "ewma": 0.177546784183113
+        }
+    },
+    "memory_usage_gb_60m": {
+        "selected_baseline": "ewma",
+        "validation_scores": {
+            "persistence": 0.2099141599100818,
+            "moving_average": 0.20908176112887578,
+            "ewma": 0.20099312641021216
+        }
+    }
+}

@@ -1,0 +1,25 @@
+{
+    "dataset": "Bitbrains FastStorage",
+    "vm_count": 1139,
+    "threshold": 0.8,
+    "resource": "cpu",
+    "minimum_episode_length_buckets": 2,
+    "minimum_episode_length_minutes": 10,
+    "lookback_steps": 12,
+    "lookback_minutes": 60,
+    "horizons_steps": [
+        3,
+        6
+    ],
+    "horizons_minutes": [
+        15,
+        30
+    ],
+    "sample_stride": 3,
+    "event_definition": "A new onset where CPU usage / provisioned CPU capacity crosses 80% and remains at or above the threshold for at least two consecutive five-minute buckets.",
+    "label_definition": "Positive if a new sustained event onset occurs within the forecast horizon. Origins already at or above the threshold are excluded.",
+    "missing_data_policy": "Require a complete 12-step multivariate input history and fully observed utilisation throughout the forecast horizon. No interpolation.",
+    "split_policy": "797 training VMs in first 70% of timeline; 171 validation and 171 test VMs in final 30%.",
+    "ratio_path": "C:\\Users\\sriji\\Desktop\\FOML-Cloud-VM-Forecasting\\data\\processed\\bitbrains_saturation_ratios_1139_v1.npz",
+    "label_path": "C:\\Users\\sriji\\Desktop\\FOML-Cloud-VM-Forecasting\\data\\processed\\bitbrains_saturation_labels_1139_v1.npz"
+}

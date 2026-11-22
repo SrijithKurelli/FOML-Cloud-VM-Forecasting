@@ -1,0 +1,23 @@
+{
+    "total_vms": 1250,
+    "duration_days": {
+        "at_least_1_days": 1238,
+        "at_least_7_days": 1217,
+        "at_least_14_days": 1194,
+        "at_least_20_days": 1187,
+        "at_least_25_days": 1175,
+        "at_least_28_days": 1151,
+        "at_least_29_days": 1145
+    },
+    "active_days_quantiles": {
+        "0": 0.01,
+        "0.1": 30.0,
+        "0.25": 30.0,
+        "0.5": 30.0,
+        "0.75": 30.0,
+        "0.9": 30.0,
+        "1": 30.0
+    },
+    "coverage_ge_99_5_pct": 1233,
+    "vms_with_at_least_25_days_and_99_5_coverage": 1175
+}

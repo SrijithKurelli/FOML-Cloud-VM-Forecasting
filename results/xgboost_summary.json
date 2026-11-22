@@ -1,0 +1,16 @@
+{
+    "models_trained": 6,
+    "targets": [
+        "cpu_usage_pct",
+        "memory_usage_gb"
+    ],
+    "horizons_minutes": [
+        15,
+        30,
+        60
+    ],
+    "train_stride": 3,
+    "evaluation_stride": 1,
+    "elapsed_seconds": 299.66,
+    "metrics_file": "C:\\Users\\sriji\\Desktop\\FOML-Cloud-VM-Forecasting\\results\\metrics\\xgboost_metrics.csv"
+}

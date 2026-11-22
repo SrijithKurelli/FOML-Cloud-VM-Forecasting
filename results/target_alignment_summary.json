@@ -1,0 +1,13 @@
+{
+    "vms_checked": 50,
+    "total_zero_memory_capacity_rows": 32106,
+    "total_memory_ratios_above_100": 2,
+    "total_memory_ratios_above_200": 1,
+    "vms_with_zero_memory_capacity": 5,
+    "mean_global_offset_p99": 148.98000000006505,
+    "mean_local_offset_p99": 148.98000000006505,
+    "mean_global_alignment_within_60_pct": 29.163062149872207,
+    "mean_local_alignment_within_60_pct": 29.163062149872207,
+    "total_global_bin_collisions": 14378,
+    "total_local_bin_collisions": 14378
+}
