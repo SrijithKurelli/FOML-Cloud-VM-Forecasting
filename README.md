@@ -1,26 +1,146 @@
-# FOML - Cloud VM Resource Forecasting
+# Cross-VM Memory Demand Forecasting for Cloud Virtual Machines
 
-## Objective
-Multivariate time-series forecasting of cloud virtual
-machine resource utilisation.
+A multivariate time-series forecasting study using the Bitbrains GWA-T-12 FastStorage trace. The main question is whether models trained on one group of virtual machines (VMs) can predict future memory demand for different VMs that were not used during training.
+
+Memory usage is the **primary forecasting target**. CPU utilisation is retained as a secondary target so that the project can also examine where machine-learning models do and do not improve on statistical baselines.
 
 ## Dataset
-Bitbrains GWA-T-12 - FastStorage.
+
+**GWA-T-12 Bitbrains FastStorage**
+
+- Official description: https://atlarge-research.com/gwa-t-12/
+- Direct download: https://atlarge-research.com/gwa-traces/gwa_t_12_fastStorage.zip
+- The trace contains 1,250 VMs with approximately one month of measurements at five-minute intervals.
+- Features include CPU utilisation and capacity, memory usage and capacity, disk read/write throughput, and network throughput.
+
+The raw archive, processed arrays and model checkpoints are intentionally excluded from Git. Download the archive from the official source and place/extract the raw CSVs under the directory expected by the preprocessing script: `data/raw/bitbrains/fastStorage/2013-8/`.
+
+## Research setup
+
+- **Main cohort:** 1,139 VMs that satisfy the full common-grid coverage criteria.
+- **VM-level split:** 797 training VMs, 171 validation VMs and 171 test VMs. VM identities are disjoint across the three groups.
+- **Temporal split:** training targets are in the first 70% of the trace; validation and test targets are in the final 30% for their respective held-out VM cohorts.
+- **Input:** 12 five-minute observations (one hour) across nine resource features.
+- **Forecasts:** direct 12-step output, evaluated at 15, 30 and 60 minutes.
+- **Targets:** CPU utilisation (%) and memory usage (GB).
+
+The VM split uses workload profiles computed from the first 70% of each VM's trace to balance the groups. This profile-based clustering is used only for split construction; model fitting uses training VMs only. This design choice should be disclosed when interpreting the unseen-VM evaluation.
 
 ## Models
-1. Persistence baseline
-2. XGBoost
-3. LSTM Encoder-Decoder
-4. iTransformer
 
-## Prediction targets
-- CPU utilisation
-- Memory utilisation
+Statistical baselines:
+- Persistence
+- Moving average
+- Exponentially weighted moving average (EWMA)
 
-## Forecast horizons
-- 15 minutes
-- 30 minutes
-- 60 minutes
+Learned models:
+- XGBoost
+- LSTM encoder-decoder
+- iTransformer
+- Temporal Convolutional Network (TCN)
+- TSMixer
+- PatchTST
+
+All model comparisons use the same saved held-out evaluation masks. Baseline choice is made using validation data: persistence is selected for CPU and EWMA for memory in the current experiment.
 
 ## Evaluation
-MAE, RMSE, MASE, R2, training time and inference time.
+
+Primary metrics:
+- MAE
+- RMSE
+- R²
+- MASE using a training-only scale
+
+The analysis reports pooled metrics and macro averages across VMs. Paired VM-level bootstrap comparisons are used because forecast windows from the same VM should not be treated as independent observations. Memory is the primary hypothesis family; CPU is secondary.
+
+## Repository layout
+
+```text
+src/
+  data/         Dataset audits, preprocessing and VM split creation
+  models/       XGBoost and deep-learning model implementations
+  evaluation/   Statistical baselines, evaluation and bootstrap analysis
+results/
+  metrics/      Dataset diagnostics and model/per-VM metric tables
+  plots/        Figures (when generated)
+reports/        Project reports and related material
+notebooks/      Exploratory analysis
+data/            Local data; excluded from Git
+checkpoints/     Local trained model weights; excluded from Git
+```
+
+## Environment
+
+The experiments were developed with Python 3.11 on Windows, using CPU execution.
+
+Create and activate an environment, then install the project dependencies:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+Install the CPU build of PyTorch separately:
+
+```powershell
+pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+```
+
+Run the commands below from the repository root. The data and prerequisite files must already exist locally.
+
+## Main experiment commands
+
+Create the 1,139-VM processed array after running the dataset eligibility/audit steps:
+
+```powershell
+python src/data/preprocess_bitbrains_1139vm.py
+python src/data/create_cross_vm_split_1139.py
+python src/evaluation/cross_vm_statistical_baselines_1139.py
+```
+
+Train the conventional ML and sequence models:
+
+```powershell
+python src/models/train_cross_vm_xgboost_1139.py
+python src/models/train_cross_vm_lstm_1139.py
+python src/models/train_cross_vm_itransformer_1139.py
+python src/models/train_cross_vm_encoder_1139.py --model tcn
+python src/models/train_cross_vm_encoder_1139.py --model tsmixer
+python src/models/train_cross_vm_patchtst_1139.py
+```
+
+The TCN and TSMixer evaluators are run separately after training:
+
+```powershell
+python src/evaluation/evaluate_cross_vm_encoder_1139.py --model tcn
+python src/evaluation/evaluate_cross_vm_encoder_1139.py --model tsmixer
+python src/evaluation/evaluate_cross_vm_patchtst_1139.py
+```
+
+The LSTM, XGBoost and iTransformer training pipelines also perform their corresponding evaluations and save metric files. Model weights, processed arrays and prediction archives are generated locally and are not tracked in this repository.
+
+## Final statistical comparison
+
+After all six models have produced their per-VM test metrics, run:
+
+```powershell
+python src/evaluation/final_model_comparison_bootstrap_1139.py
+```
+
+This checks that every learned model has metrics for the same 171 test VMs and that the validation-selected baseline MAEs agree across model files. It then computes paired VM-level bootstrap intervals with Bonferroni correction for each target family, plus TCN-versus-competitor comparisons for the primary memory target.
+
+Outputs:
+- `results/metrics/final_model_vs_baseline_bootstrap_1139_v4.csv`
+- `results/metrics/final_tcn_pairwise_bootstrap_1139_v4.csv`
+
+## Interpretation and limitations
+
+The test VMs are unseen during model fitting, but they come from the same Bitbrains trace collection and time period as the training VMs. A separate 36-VM cohort was also evaluated for some of the earlier models; it is an additional cohort from the same source, not an independent cloud-provider dataset.
+
+Results should therefore be interpreted as evidence about cross-VM generalisation within this workload trace, not as proof of transfer to every modern cloud environment. The trace is historical, and model performance may differ for contemporary infrastructure and workloads.
+
+## Data acknowledgement
+
+The dataset is provided by the Bitbrains GWA-T-12 trace release. Please cite/acknowledge the dataset according to the instructions on the official GWA-T-12 page: https://atlarge-research.com/gwa-t-12/.
