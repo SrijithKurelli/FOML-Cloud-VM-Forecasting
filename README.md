@@ -24,7 +24,7 @@ The raw archive, processed arrays and model checkpoints are intentionally exclud
 - **Forecasts:** direct 12-step output, evaluated at 15, 30 and 60 minutes.
 - **Targets:** CPU utilisation (%) and memory usage (GB).
 
-The VM split uses workload profiles computed from the first 70% of each VM's trace to balance the groups. This profile-based clustering is used only for split construction; model fitting uses training VMs only. This design choice should be disclosed when interpreting the unseen-VM evaluation.
+The VM split uses KMeans workload profiles computed from the first 70% of each VM's trace. The profiles include mean, standard deviation, 90th percentile and 99th percentile for CPU and memory. These labels are used to stratify the split. An additional exploratory analysis reuses the fixed labels to examine held-out memory-model performance by cluster; it does not use test-period targets to train models or select hyperparameters. Because the original KMeans profiles and clusters were computed jointly across all VMs, this subgroup analysis is transductive with respect to the initial-period profiles and should not be described as a fully inductive deployment experiment.
 
 ## Models
 
@@ -134,6 +134,22 @@ This checks that every learned model has metrics for the same 171 test VMs and t
 Outputs:
 - `results/metrics/final_model_vs_baseline_bootstrap_1139_v4.csv`
 - `results/metrics/final_tcn_pairwise_bootstrap_1139_v4.csv`
+
+## Memory workload-profile analysis
+
+To examine whether the TCN's memory-forecasting performance varies across workload profiles, run:
+
+```powershell
+python src/evaluation/memory_workload_cluster_analysis_1139.py
+```
+
+The script reports all six learned models against EWMA within each of the 20 fixed test clusters. For TCN versus EWMA, it also computes paired VM-level bootstrap intervals in clusters with at least 10 held-out test VMs. The intervals are for absolute macro-VM MAE reduction in GB and use Bonferroni correction across the eligible cluster-by-horizon comparisons. This is a secondary subgroup analysis; it does not replace the full-cohort comparison, and cluster IDs should not be interpreted as named VM categories.
+
+Outputs:
+- `results/metrics/memory_workload_cluster_metrics_1139_v1.csv`
+- `results/metrics/memory_tcn_vs_ewma_cluster_bootstrap_1139_v1.csv`
+
+The GitHub Actions workflow runs the full-cohort bootstrap and the workload-profile analysis and uploads their CSV outputs together.
 
 ## Interpretation and limitations
 
