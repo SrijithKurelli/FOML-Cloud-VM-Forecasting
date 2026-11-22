@@ -151,6 +151,8 @@ Outputs:
 
 The GitHub Actions workflow runs the full-cohort bootstrap and the workload-profile analysis and uploads their CSV outputs together.
 
+In the current held-out test cohort, TCN's advantage over EWMA is concentrated in particular workload-profile clusters. After Bonferroni correction across 15 cluster-by-horizon comparisons, TCN has lower MAE in cluster 3 (11 test VMs) at 15, 30 and 60 minutes, with absolute macro-VM MAE reductions of approximately 0.253 GB, 0.239 GB and 0.317 GB. In cluster 0 (30 test VMs), the advantage is significant at 15 minutes only (approximately 0.0049 GB). The other eligible clusters do not show a significant difference after correction. These subgroup results help explain why the full-cohort comparison is inconclusive; they do not establish that TCN is better for every VM or every workload.
+
 ## Interpretation and limitations
 
 The test VMs are unseen during model fitting, but they come from the same Bitbrains trace collection and time period as the training VMs. A separate 36-VM cohort was also evaluated for some of the earlier models; it is an additional cohort from the same source, not an independent cloud-provider dataset.
