@@ -172,7 +172,7 @@ def seed_everything(seed: int) -> None:
 
 
 def self_test() -> None:
-    """Exercise all four model input widths and one optimizer update."""
+    """Exercise all three model input widths and one optimizer update."""
     seed_everything(SEED)
     for name, feature_indices in FEATURE_SETS.items():
         model = MemoryOnlyTCN(n_features=len(feature_indices)).to(DEVICE)
@@ -230,8 +230,7 @@ def load_project_data() -> dict[str, Any]:
             raise FileNotFoundError(
                 f"Required project file not found: {path}\n"
                 "Run this command from the project root and ensure the "
-                "1139-VM processed data, evaluation windows, and LSTM "
-                "training-only scaler/checkpoint are present."
+                "1139-VM processed data and evaluation-window files are present."
             )
 
     data_file = np.load(DATA_PATH, allow_pickle=True)
@@ -260,12 +259,6 @@ def load_project_data() -> dict[str, Any]:
         raise ValueError("VM ID count does not match the processed array.")
     if len(feature_names) != EXPECTED_DATA_SHAPE[2]:
         raise ValueError("Feature-name count does not match processed data.")
-    if len(medians) != len(feature_names) or len(scales) != len(feature_names):
-        raise ValueError("Saved training-only scaler has incorrect dimensions.")
-    if not np.isfinite(medians).all() or not np.isfinite(scales).all():
-        raise ValueError("Saved training-only scaler contains non-finite values.")
-    if np.any(scales <= 0):
-        raise ValueError("Saved training-only scaler contains non-positive scales.")
     if MEMORY_FEATURE_NAME not in feature_names:
         raise ValueError(
             f"Required target {MEMORY_FEATURE_NAME!r} missing from "
@@ -334,6 +327,13 @@ def load_project_data() -> dict[str, Any]:
         X[:, :, feature_index] = (
             X[:, :, feature_index] - medians[feature_index]
         ) / scales[feature_index]
+
+    if (
+        not np.isfinite(medians).all()
+        or not np.isfinite(scales).all()
+        or np.any(scales <= 0)
+    ):
+        raise ValueError("Recreated training-only scaler is invalid.")
 
     print("Recreated training-only robust scaler.")
     print("Feature medians:", medians)
