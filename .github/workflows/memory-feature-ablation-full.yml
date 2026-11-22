@@ -11,6 +11,8 @@ on:
       - "src/evaluation/cross_vm_statistical_baselines_1139.py"
       - "results/eligible_vms_full_grid.csv"
       - "results/cross_vm_split_1139_v3.json"
+      - "results/preprocessing_metadata_1139vm_v3.csv"
+      - "results/metrics/cross_vm_statistical_metrics_1139_v3.csv"
       - "results/metrics/cross_vm_tcn_per_vm_metrics_1139_v3.csv"
       - ".github/workflows/memory-feature-ablation-full.yml"
   workflow_dispatch:
@@ -39,7 +41,13 @@ jobs:
           python -m pip install numpy==1.26.4 pandas==2.2.3
           python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
 
-      - name: Download Bitbrains FastStorage trace
+      - name: Preserve committed preprocessing and baseline references
+        run: |
+          mkdir -p /tmp/foml-reference
+          cp results/preprocessing_metadata_1139vm_v3.csv /tmp/foml-reference/
+          cp results/metrics/cross_vm_statistical_metrics_1139_v3.csv /tmp/foml-reference/
+
+      - name: Download and validate Bitbrains FastStorage trace
         shell: bash
         run: |
           set -euo pipefail
@@ -47,9 +55,58 @@ jobs:
           extract_dir=/tmp/gwa_t_12_fastStorage
           raw_dir=data/raw/bitbrains/fastStorage/2013-8
 
-          curl --fail --location --retry 4 --retry-delay 3 \
-            https://atlarge-research.com/gwa-traces/gwa_t_12_fastStorage.zip \
-            --output "$archive"
+          # The official host timed out from the previous hosted-runner region.
+          # Try a recorded Zenodo mirror first, pinning its published MD5.
+          # If it is unavailable or not the full 1,250-CSV archive, fall back
+          # to the official GWA-T-12 download.
+          mirror_url="https://zenodo.org/records/23655756/files/bitbrains%20dataset.zip?download=1"
+          mirror_md5="d6fe046de6fd72d13d00b733c3ffd32e"
+          official_url="https://atlarge-research.com/gwa-traces/gwa_t_12_fastStorage.zip"
+
+          archive_is_valid() {
+            local url="$1"
+            local expected_md5="$2"
+            rm -f "$archive"
+            echo "Attempting dataset source: $url"
+
+            if ! curl --fail --location --silent --show-error \
+              --connect-timeout 20 --max-time 300 \
+              --retry 2 --retry-all-errors --retry-delay 3 \
+              "$url" --output "$archive"; then
+              echo "Download failed for: $url"
+              return 1
+            fi
+
+            if [ -n "$expected_md5" ]; then
+              echo "$expected_md5  $archive" | md5sum --check -
+            fi
+
+            if ! unzip -tq "$archive"; then
+              echo "Downloaded file is not a valid ZIP archive."
+              return 1
+            fi
+
+            local csv_count
+            csv_count=$(unzip -Z1 "$archive" | grep -Eic '\\.csv$' || true)
+            echo "CSV files in archive: $csv_count"
+            if [ "$csv_count" -ne 1250 ]; then
+              echo "Archive does not contain the expected 1,250 FastStorage VM CSVs."
+              return 1
+            fi
+            return 0
+          }
+
+          if archive_is_valid "$mirror_url" "$mirror_md5"; then
+            source_name="Zenodo mirror (MD5 verified)"
+          elif archive_is_valid "$official_url" ""; then
+            source_name="official GWA-T-12 source"
+          else
+            echo "Neither source supplied a valid 1,250-CSV FastStorage archive."
+            exit 1
+          fi
+
+          echo "Validated archive source: $source_name"
+          sha256sum "$archive" | tee /tmp/foml-dataset-sha256.txt
 
           mkdir -p "$extract_dir" "$raw_dir"
           unzip -q "$archive" -d "$extract_dir"
@@ -57,10 +114,8 @@ jobs:
           mapfile -d '' csv_files < <(
             find "$extract_dir" -type f -iname '*.csv' -print0
           )
-          echo "CSV files extracted: ${#csv_files[@]}"
           if [ "${#csv_files[@]}" -ne 1250 ]; then
-            echo "Expected 1,250 FastStorage VM CSVs."
-            find "$extract_dir" -maxdepth 4 -type f | head -50
+            echo "Expected 1,250 extracted CSV files; found ${#csv_files[@]}."
             exit 1
           fi
 
@@ -78,8 +133,68 @@ jobs:
       - name: Reconstruct the committed 1,139-VM processed dataset
         run: python src/data/preprocess_bitbrains_1139vm.py
 
+      - name: Verify reconstructed data against committed preprocessing audit
+        run: |
+          python - <<'PY'
+          import pandas as pd
+
+          expected = pd.read_csv(
+              "/tmp/foml-reference/preprocessing_metadata_1139vm_v3.csv"
+          ).sort_values("vm_id").reset_index(drop=True)
+          actual = pd.read_csv(
+              "results/preprocessing_metadata_1139vm_v3.csv"
+          ).sort_values("vm_id").reset_index(drop=True)
+
+          if list(actual.columns) != list(expected.columns):
+              raise SystemExit("Preprocessing metadata columns changed.")
+          if len(actual) != 1139 or len(expected) != 1139:
+              raise SystemExit(
+                  f"Expected 1,139 metadata rows; got {len(actual)}."
+              )
+
+          pd.testing.assert_frame_equal(
+              actual,
+              expected,
+              check_dtype=False,
+              check_exact=False,
+              rtol=1e-8,
+              atol=1e-9,
+          )
+          print(
+              "PASS: all 1,139 VM preprocessing audit rows match the "
+              "committed reference."
+          )
+          PY
+
       - name: Recreate validation-selected baselines and exact evaluation masks
         run: python src/evaluation/cross_vm_statistical_baselines_1139.py
+
+      - name: Verify regenerated baselines against committed results
+        run: |
+          python - <<'PY'
+          import pandas as pd
+
+          keys = ["split", "target", "horizon_minutes", "model"]
+          expected = pd.read_csv(
+              "/tmp/foml-reference/cross_vm_statistical_metrics_1139_v3.csv"
+          ).sort_values(keys).reset_index(drop=True)
+          actual = pd.read_csv(
+              "results/metrics/cross_vm_statistical_metrics_1139_v3.csv"
+          ).sort_values(keys).reset_index(drop=True)
+
+          pd.testing.assert_frame_equal(
+              actual,
+              expected,
+              check_dtype=False,
+              check_exact=False,
+              rtol=1e-7,
+              atol=1e-8,
+          )
+          print(
+              "PASS: regenerated validation/test statistical baseline "
+              "metrics match all committed reference rows."
+          )
+          PY
 
       - name: Compile and smoke-test the full experiment script
         run: |
@@ -104,5 +219,6 @@ jobs:
             results/metrics/memory_feature_ablation_bootstrap_1139_v1.csv
             results/preprocessing_metadata_1139vm_v3.csv
             results/preprocessing_summary_1139vm_v3.json
+            /tmp/foml-dataset-sha256.txt
           if-no-files-found: error
           retention-days: 14
