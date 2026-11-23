@@ -6,6 +6,7 @@ on:
       - dev/final-audit
     paths:
       - "src/models/train_memory_context_seed_stability_1139.py"
+      - "src/models/train_memory_context_ablation_1139.py"
       - "src/models/train_memory_feature_ablation_1139.py"
       - ".github/workflows/memory-context-seed-stability-full.yml"
   workflow_dispatch:
@@ -211,12 +212,12 @@ jobs:
             results/metrics/memory_context_seed_validation_per_vm_1139_v1.csv
             results/metrics/memory_context_seed_validation_summary_1139_v1.csv
             results/metrics/memory_context_seed_validation_by_seed_1139_v1.csv
+            results/metrics/memory_context_seed_training_1139_v1.csv
             results/metrics/memory_context_seed_selected_test_per_vm_1139_v1.csv
+            results/metrics/memory_context_seed_selected_test_by_seed_1139_v1.csv
             results/metrics/memory_context_seed_selected_test_summary_1139_v1.csv
             results/metrics/memory_context_seed_selected_test_bootstrap_1139_v1.csv
-            results/metrics/memory_context_seed_training_1139_v1.csv
             results/metrics/memory_context_seed_stability_config_1139_v1.json
-            results/metrics/memory_context_seed_validation_by_seed_1139_v1.csv
             results/metrics/memory_context_seed_selected_test_by_seed_1139_v1.csv
             results/preprocessing_metadata_1139vm_v3.csv
             results/preprocessing_summary_1139vm_v3.json
