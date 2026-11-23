@@ -206,10 +206,13 @@ jobs:
           name: memory-tcn-context-ablation-results
           path: |
             results/metrics/memory_context_ablation_results_1139_v1.zip
-            results/metrics/memory_context_ablation_per_vm_1139_v1.csv
-            results/metrics/memory_context_ablation_summary_1139_v1.csv
+            results/metrics/memory_context_ablation_validation_per_vm_1139_v1.csv
+            results/metrics/memory_context_ablation_validation_summary_1139_v1.csv
+            results/metrics/memory_context_ablation_validation_bootstrap_1139_v1.csv
+            results/metrics/memory_context_ablation_selected_test_per_vm_1139_v1.csv
+            results/metrics/memory_context_ablation_selected_test_summary_1139_v1.csv
+            results/metrics/memory_context_ablation_selected_test_bootstrap_1139_v1.csv
             results/metrics/memory_context_ablation_training_1139_v1.csv
-            results/metrics/memory_context_ablation_bootstrap_1139_v1.csv
             results/metrics/memory_context_ablation_config_1139_v1.json
             results/preprocessing_metadata_1139vm_v3.csv
             results/preprocessing_summary_1139vm_v3.json
