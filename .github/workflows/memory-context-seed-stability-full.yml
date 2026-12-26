@@ -5,6 +5,7 @@ on:
     branches:
       - dev/final-audit
     paths:
+      - "src/models/run_memory_context_seed_matrix_1139.py"
       - "src/models/train_memory_context_seed_stability_1139.py"
       - "src/models/train_memory_context_ablation_1139.py"
       - "src/models/train_memory_feature_ablation_1139.py"
@@ -15,32 +16,26 @@ permissions:
   contents: read
 
 jobs:
-  train-and-evaluate:
+  prepare:
+    name: Prepare and verify shared dataset
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 45
     steps:
-      - name: Check out development branch
-        uses: actions/checkout@v4
-        with:
-          ref: dev/final-audit
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Install experiment dependencies
+      - name: Install pinned preprocessing and model-test dependencies
         run: |
-          python -m pip install --upgrade pip
           python -m pip install numpy==1.26.4 pandas==2.2.3
           python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-
-      - name: Compile and test multi-seed context implementation
+      - name: Compile and smoke-test experiment
         run: |
-          python -m py_compile src/models/train_memory_feature_ablation_1139.py
-          python -m py_compile src/models/train_memory_context_ablation_1139.py
-          python -m py_compile src/models/train_memory_context_seed_stability_1139.py
+          python -m py_compile src/models/run_memory_context_seed_matrix_1139.py src/models/train_memory_context_seed_stability_1139.py src/models/train_memory_context_ablation_1139.py src/models/train_memory_feature_ablation_1139.py
+          python src/models/run_memory_context_seed_matrix_1139.py --self-test
           python src/models/train_memory_context_seed_stability_1139.py --self-test
+          python src/models/train_memory_context_ablation_1139.py --self-test
+          python src/models/train_memory_feature_ablation_1139.py --self-test
 
       - name: Preserve committed preprocessing and baseline references
         run: |
@@ -196,31 +191,133 @@ jobs:
           )
           PY
 
-      - name: Train matched 60m/120m contexts across six seeds
-        run: |
-          python src/models/train_memory_context_seed_stability_1139.py \
-            --seeds 7,21,42,84,123,2026 \
-            --epochs 10 \
-            --bootstrap-reps 50000
 
-      - name: Upload multi-seed context results and reproducibility metadata
+      - name: Hash the exact shared inputs
+        run: |
+          sha256sum data/processed/bitbrains_faststorage_1139vm_v3.npz \
+            results/predictions/cross_vm_eval_windows_1139_v3.npz \
+            results/cross_vm_split_1139_v3.json \
+            results/metrics/cross_vm_tcn_per_vm_metrics_1139_v3.csv \
+            results/metrics/experiment_dataset_sha256.txt \
+            > results/metrics/context_prepared_sha256.txt
+      - name: Publish verified prepared dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: context-seed-prepared
+          path: |
+            data/processed/bitbrains_faststorage_1139vm_v3.npz
+            results/predictions/cross_vm_eval_windows_1139_v3.npz
+            results/metrics/experiment_dataset_sha256.txt
+            results/metrics/context_prepared_sha256.txt
+            results/preprocessing_metadata_1139vm_v3.csv
+            results/preprocessing_summary_1139vm_v3.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+          overwrite: true
+
+  train:
+    name: Train seed ${{ matrix.seed }} / ${{ matrix.context_steps }} steps
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        seed: [7, 21, 42, 84, 123, 2026]
+        context_steps: [12, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned model dependencies
+        run: |
+          python -m pip install numpy==1.26.4 pandas==2.2.3
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Retrieve identical prepared data
+        uses: actions/download-artifact@v4
+        with:
+          name: context-seed-prepared
+          path: .
+      - name: Verify shared input hashes
+        run: sha256sum --check results/metrics/context_prepared_sha256.txt
+      - name: Train one matched trial and evaluate validation only
+        run: |
+          python -u src/models/run_memory_context_seed_matrix_1139.py \
+            --mode train --seed ${{ matrix.seed }} --context-steps ${{ matrix.context_steps }} \
+            --epochs 10 --matrix-dir matrix_runs
+      - name: Save successful trial checkpoint and validation results
+        uses: actions/upload-artifact@v4
+        with:
+          name: context-train-${{ matrix.seed }}-${{ matrix.context_steps }}
+          path: |
+            matrix_runs/context-train-${{ matrix.seed }}-${{ matrix.context_steps }}/validation.csv
+            matrix_runs/context-train-${{ matrix.seed }}-${{ matrix.context_steps }}/training.json
+            matrix_runs/context-train-${{ matrix.seed }}-${{ matrix.context_steps }}/model.pt
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+
+  select-and-evaluate:
+    name: Select context on validation and evaluate selected context
+    needs: [prepare, train]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned evaluation dependencies
+        run: |
+          python -m pip install numpy==1.26.4 pandas==2.2.3
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Retrieve identical prepared data
+        uses: actions/download-artifact@v4
+        with:
+          name: context-seed-prepared
+          path: .
+      - name: Verify shared input hashes
+        run: sha256sum --check results/metrics/context_prepared_sha256.txt
+      - name: Retrieve all 12 independent validation/checkpoint artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: context-train-*
+          path: matrix_runs
+          merge-multiple: false
+      - name: Fix context using validation-only results
+        run: |
+          python -u src/models/run_memory_context_seed_matrix_1139.py \
+            --mode select --matrix-dir matrix_runs --epochs 10 --bootstrap-reps 50000
+      - name: Preserve validation evidence and context selection before test
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-tcn-context-seed-validation
+          path: |
+            results/metrics/memory_context_seed_validation_*.csv
+            results/metrics/memory_context_seed_training_1139_v1.csv
+            results/metrics/memory_context_seed_selection_1139_v1.json
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+      - name: Evaluate only the validation-selected context across all six seeds
+        run: |
+          python -u src/models/run_memory_context_seed_matrix_1139.py \
+            --mode test --matrix-dir matrix_runs --epochs 10 --bootstrap-reps 50000
+      - name: Publish complete multi-seed context results and reproducibility metadata
         uses: actions/upload-artifact@v4
         with:
           name: memory-tcn-context-seed-stability-results
           path: |
+            results/metrics/memory_context_seed_*.csv
+            results/metrics/memory_context_seed_*.json
             results/metrics/memory_context_seed_stability_results_1139_v1.zip
-            results/metrics/memory_context_seed_validation_per_vm_1139_v1.csv
-            results/metrics/memory_context_seed_validation_summary_1139_v1.csv
-            results/metrics/memory_context_seed_validation_by_seed_1139_v1.csv
-            results/metrics/memory_context_seed_training_1139_v1.csv
-            results/metrics/memory_context_seed_selected_test_per_vm_1139_v1.csv
-            results/metrics/memory_context_seed_selected_test_by_seed_1139_v1.csv
-            results/metrics/memory_context_seed_selected_test_summary_1139_v1.csv
-            results/metrics/memory_context_seed_selected_test_bootstrap_1139_v1.csv
-            results/metrics/memory_context_seed_stability_config_1139_v1.json
-            results/metrics/memory_context_seed_selected_test_by_seed_1139_v1.csv
             results/preprocessing_metadata_1139vm_v3.csv
             results/preprocessing_summary_1139vm_v3.json
             results/metrics/experiment_dataset_sha256.txt
+            results/metrics/context_prepared_sha256.txt
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
+          overwrite: true
