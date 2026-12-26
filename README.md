@@ -6,9 +6,17 @@ Memory usage is the **primary forecasting target**. CPU utilisation is retained 
 
 ## Final results and submission audit
 
-See [the final experiment audit](reports/FINAL_AUDIT.md) for verified result tables, source workflow runs, limitations, and reproduction instructions. The original six-model TCN has the lowest memory MAE among the original learned models. In the later six-seed memory-specific TCN experiment, mean macro-VM MAE was 10.18%, 6.94% and 5.10% lower than EWMA at 15, 30 and 60 minutes respectively; the corrected confidence interval excludes zero only at 15 minutes. The validation-selected 120-minute history experiment is a separate, single-seed study (11.06%, 7.86%, 7.63% reductions on its matched cohort), not a six-seed result. CPU is retained as a negative/secondary result. The additional context multi-seed extension was cancelled during training and is not reported as completed.
+See [the final experiment audit](reports/FINAL_AUDIT.md) for verified result tables, source workflow runs, limitations, and reproduction instructions. The original six-model TCN has the lowest memory MAE among the original learned models. In the six-seed memory-specific TCN experiment with 60-minute history, mean macro-VM MAE was 10.18%, 6.94% and 5.10% lower than EWMA at 15, 30 and 60 minutes respectively.
 
-The original six-model bootstrap and workload-cluster CSVs are committed under `results/metrics/`. Later experiment summary numbers are sourced from successful workflow logs; the original short-retention result archives must be preserved separately or regenerated for full-precision per-VM evidence.
+The completed matched-context extension trains 60- and 120-minute histories using six seeds each. On common validation windows, the 120-minute context has lower MAE at all three horizons and is selected on mean validation MAE. On its common held-out windows, this selected six-seed model lowers average MAE relative to EWMA by **9.38%, 6.63% and 6.51%**, respectively. All six seeds beat EWMA in macro-VM MAE at all three horizons. Corrected test confidence intervals are reported in the audit and exact CSVs; they include zero for this extension. The earlier 60-minute experiment has different window eligibility; its figures cannot be compared directly as a matched test comparison. CPU is retained as a secondary result.
+
+The original six-model bootstrap, workload-cluster analysis and complete multi-seed context result CSVs and configuration are committed under [`results/metrics/`](results/metrics/). The older feature-ablation and 60-minute seed experiment summary numbers are sourced from successful workflow logs; their original short-retention artifacts must be preserved separately or regenerated for full-precision per-VM evidence.
+
+- [Matched validation context comparison](results/plots/memory_context_validation_1139.png)
+- [Six-seed selected-context test results](results/plots/memory_context_test_1139.png)
+- [Paired uncertainty intervals](results/plots/memory_context_uncertainty_1139.png)
+
+Recreate the figures from the committed result CSVs with `python src/evaluation/plot_final_memory_context_1139.py`.
 
 ## Dataset
 

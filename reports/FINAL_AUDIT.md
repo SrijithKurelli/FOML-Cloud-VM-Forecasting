@@ -1,7 +1,8 @@
 # Final experiment audit and submission status
 
-Audit date: 2026-12-26. Source branch: `dev/final-audit`, inspected at commit
-`26fe330f742f270ab9e3b7f71a2d97c55491d2a9`.
+Audit date: 2026-12-26. Source branch: `dev/final-audit`. Initial audit at commit
+`26fe330f742f270ab9e3b7f71a2d97c55491d2a9`, updated after the completed
+parallel context experiment and recovery at commit `f31c18531f0596f77e1d110b1b375bfe1444b5c7`.
 
 ## Scope and protocol
 
@@ -59,8 +60,9 @@ win against all competitors.
 
 ## Memory-specific experiments
 
-The later experiment artifacts had 14-day retention and are no longer listed
-in their Actions runs at the time of audit. The following tables are rounded
+The earlier feature-ablation, 60-minute seed-stability and single-seed
+context experiment artifacts had 14-day retention and are no longer listed
+in their Actions runs at the time of audit. Their tables are rounded
 values independently checked against the successful GitHub Actions job logs;
 they are **not replacements for the original full-precision per-VM artifact
 CSVs**. Recover those archives from the local experiment downloads or rerun
@@ -135,9 +137,66 @@ outperforms 60-minute history on test or across seeds. Multi-seed matched
 context runs [45156831426](https://github.com/SrijithKurelli/FOML-Cloud-VM-Forecasting/actions/runs/45156831426)
 and [45156878828](https://github.com/SrijithKurelli/FOML-Cloud-VM-Forecasting/actions/runs/45156878828)
 were cancelled during training after the four-hour job limit; their
-preprocessing and baseline verification steps passed. No completed
-multi-seed context results are claimed. This extension is optional, not a
-requirement for the completed six-seed 60-minute result.
+preprocessing and baseline verification steps passed. Those serial runs did
+not produce completed multi-seed results. The subsequent parallel recovery
+below completed the extension without repeating trained models.
+
+### 4. Completed matched-context six-seed extension
+
+[Training run 51916169007](https://github.com/SrijithKurelli/FOML-Cloud-VM-Forecasting/actions/runs/51916169007):
+all 12 independent context/seed training jobs completed and saved their best
+validation checkpoints. The original aggregation failed because identical
+float32 baseline recomputations on independent CPUs differed by at most
+2.29765e-8 GB. The original inputs and all 12 artifact checksums were checked,
+and an independent recomputation of the 513 reference VM/horizon points
+confirmed exact sample counts and agreement within the documented narrow
+float32 tolerance (relative 5e-7; absolute 5e-8 GB). No model weights or
+forecast metrics were changed.
+
+[Successful recovery run 51922961514](https://github.com/SrijithKurelli/FOML-Cloud-VM-Forecasting/actions/runs/51922961514)
+reused all checkpoints and selected the context on validation alone before
+final test evaluation. The mean validation MAE over seeds and horizons was
+0.156573 GB for 60-minute history and 0.155379 GB for 120-minute history.
+The 120-minute context was selected.
+
+| Forecast horizon | 60m context validation MAE (GB) | 120m context validation MAE (GB) | Reduction |
+|---|---:|---:|---:|
+| 15 min | 0.137608 | 0.136760 | 0.62% |
+| 30 min | 0.157183 | 0.155181 | 1.27% |
+| 60 min | 0.174929 | 0.174197 | 0.42% |
+
+The paired seed/VM hierarchical bootstrap (50,000 repetitions, three-horizon
+Bonferroni correction) yields validation reduction intervals of
+[-0.000340, 0.002053], [0.000461, 0.003710] and
+[-0.000942, 0.002333] GB, respectively. The 30-minute validation interval
+excludes zero. The context choice is based on the aggregate validation
+score, not on a test-context comparison.
+
+**Final selected-context test results (171 held-out VMs, six seeds):**
+
+| Horizon | EWMA MAE (GB) | TCN MAE (GB) | Average MAE reduction | Seeds beating EWMA | Corrected reduction CI (GB) |
+|---|---:|---:|---:|---:|---|
+| 15 min | 0.198876 | 0.180223 | 9.38% | 6/6 | [-0.001757, 0.034576] |
+| 30 min | 0.222244 | 0.207509 | 6.63% | 6/6 | [-0.009545, 0.032349] |
+| 60 min | 0.254651 | 0.238065 | 6.51% | 6/6 | [-0.018096, 0.041096] |
+
+All six seeds have lower macro-VM MAE than EWMA at each forecast horizon.
+The corrected test intervals include zero at all three horizons, so the
+observed improvements should not be described as statistically established
+population-wide gains. The 120-minute experiment's eligibility differs
+from the earlier 60-minute seed experiment and only the selected context
+was evaluated on the matched test windows. Its descriptive test reduction
+cannot therefore be used to claim a matched test win over the earlier
+60-minute model. All studies reuse the same historical VM cohort.
+
+Exact full-precision CSVs and selection/configuration JSONs from the final
+artifact are committed in `results/metrics/`. The original selected
+checkpoints remain in the 90-day training-run artifacts. The result audit
+independently verified the 6,156 validation records, 3,078 test records,
+all seed and VM keys, per-VM sample counts, checkpoint hashes, selection
+config, both 50,000-repetition hierarchical bootstrap outputs, summary
+tables, and internal result ZIP consistency. The three figures in
+`results/plots/` are regenerated directly from these CSVs.
 
 ## Verification performed and remaining work
 
@@ -150,13 +209,13 @@ requirement for the completed six-seed 60-minute result.
 - Verified the successful later workflow logs, including dataset
   reconstruction and baseline checks, model evaluation and reported results.
   No fresh full neural-model training was performed in this audit.
-- Recovered summary statistics from logs only for the expired later artifacts.
-  Preserve the original ZIPs and exact per-VM CSVs from local downloads before
-  submission, if available. Do not fabricate missing CSV rows.
-- Final report and figures were not present in the audited repository.
-  Verify course-specific deliverables and grading instructions, prepare the
-  report and final code package, and perform a clean-environment run or smoke
-  test as feasible. Keep main unchanged until submission branch approval.
+- Recovered summary statistics from logs for the older expired artifacts.
+  Preserve those original ZIPs and exact per-VM CSVs from local downloads if
+  available. The final matched-context result files are now committed.
+- The final course-specific report and submission instructions remain pending.
+  The final matched-context figures are committed; verify all requirements,
+  prepare the report and final code package, and keep main unchanged until
+  submission branch approval.
 
 ## Reproduction from repository root
 
@@ -195,7 +254,16 @@ python src/models/train_memory_context_ablation_1139.py --self-test
 python src/models/train_memory_context_ablation_1139.py
 ```
 
-Alternatively, manually dispatch the corresponding completed workflows from
-the development branch. The workflows currently explicitly check out
-`dev/final-audit`; update this convention if designating a different final
-submission branch. Download experiment results promptly after completion.
+Alternatively, manually dispatch the corresponding workflows from the
+development branch. The matched-context workflow is manually dispatched to
+avoid unnecessary retraining after documentation edits, and the recovery
+workflow can evaluate already completed trials using their source run ID.
+The older workflows explicitly check out `dev/final-audit`; update this
+convention if designating a different final submission branch. Download
+checkpoints and experiment results promptly after completion.
+
+Regenerate the final figures using:
+
+```bash
+python src/evaluation/plot_final_memory_context_1139.py
+```
