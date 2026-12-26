@@ -4,6 +4,20 @@ A multivariate time-series forecasting study using the Bitbrains GWA-T-12 FastSt
 
 Memory usage is the **primary forecasting target**. CPU utilisation is retained as a secondary target so that the project can also examine where machine-learning models do and do not improve on statistical baselines.
 
+## Quick evaluator verification (no training required)
+
+Use [RUN_INSTRUCTIONS.md](RUN_INSTRUCTIONS.md) for setup, the offline evidence
+check, actual-model smoke test and optional full replay. The repository archives
+all 12 original final-context trial checkpoints and their validation metrics.
+After installing `requirements-audit.txt`, run:
+
+```bash
+python src/evaluation/verify_final_submission.py --reproduce-original
+```
+
+The course-format-independent [report content plan](reports/REPORT_OUTLINE.md)
+can be adapted once the professor issues submission guidelines.
+
 ## Final results and submission audit
 
 See [the final experiment audit](reports/FINAL_AUDIT.md) for verified result tables, source workflow runs, limitations, and reproduction instructions. The original six-model TCN has the lowest memory MAE among the original learned models. In the six-seed memory-specific TCN experiment with 60-minute history, mean macro-VM MAE was 10.18%, 6.94% and 5.10% lower than EWMA at 15, 30 and 60 minutes respectively.
@@ -27,7 +41,7 @@ Recreate the figures from the committed result CSVs with `python src/evaluation/
 - The trace contains 1,250 VMs with approximately one month of measurements at five-minute intervals.
 - Features include CPU utilisation and capacity, memory usage and capacity, disk read/write throughput, and network throughput.
 
-The raw archive, processed arrays and model checkpoints are intentionally excluded from Git. Download the archive from the official source and place/extract the raw CSVs under the directory expected by the preprocessing script: `data/raw/bitbrains/fastStorage/2013-8/`.
+The raw archive, processed arrays and ordinary generated training checkpoints are intentionally excluded from Git. The 12 small archived final-context trial checkpoints under `artifacts/context_trials/` are included for durable reproducibility. Download the archive from the official source and place/extract the raw CSVs under the directory expected by the preprocessing script: `data/raw/bitbrains/fastStorage/2013-8/`.
 
 ## Research setup
 

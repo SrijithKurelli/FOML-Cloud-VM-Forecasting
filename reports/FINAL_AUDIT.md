@@ -190,8 +190,7 @@ cannot therefore be used to claim a matched test win over the earlier
 60-minute model. All studies reuse the same historical VM cohort.
 
 Exact full-precision CSVs and selection/configuration JSONs from the final
-artifact are committed in `results/metrics/`. The original selected
-checkpoints remain in the 90-day training-run artifacts. The result audit
+artifact are committed in `results/metrics/`. All 12 original trial weights, validation CSVs and training provenance are archived under `artifacts/context_trials/` so verification no longer depends on expiring GitHub artifacts. The result audit
 independently verified the 6,156 validation records, 3,078 test records,
 all seed and VM keys, per-VM sample counts, checkpoint hashes, selection
 config, both 50,000-repetition hierarchical bootstrap outputs, summary
@@ -212,7 +211,7 @@ tables, and internal result ZIP consistency. The three figures in
 - Recovered summary statistics from logs for the older expired artifacts.
   Preserve those original ZIPs and exact per-VM CSVs from local downloads if
   available. The final matched-context result files are now committed.
-- The final course-specific report and submission instructions remain pending.
+- The final course-specific report and submission instructions remain pending. The format-independent report outline and TA run instructions are included.
   The final matched-context figures are committed; verify all requirements,
   prepare the report and final code package, and keep main unchanged until
   submission branch approval.
