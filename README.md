@@ -4,6 +4,12 @@ A multivariate time-series forecasting study using the Bitbrains GWA-T-12 FastSt
 
 Memory usage is the **primary forecasting target**. CPU utilisation is retained as a secondary target so that the project can also examine where machine-learning models do and do not improve on statistical baselines.
 
+## Final results and submission audit
+
+See [the final experiment audit](reports/FINAL_AUDIT.md) for verified result tables, source workflow runs, limitations, and reproduction instructions. The original six-model TCN has the lowest memory MAE among the original learned models. In the later six-seed memory-specific TCN experiment, mean macro-VM MAE was 10.18%, 6.94% and 5.10% lower than EWMA at 15, 30 and 60 minutes respectively; the corrected confidence interval excludes zero only at 15 minutes. The validation-selected 120-minute history experiment is a separate, single-seed study (11.06%, 7.86%, 7.63% reductions on its matched cohort), not a six-seed result. CPU is retained as a negative/secondary result. The additional context multi-seed extension was cancelled during training and is not reported as completed.
+
+The original six-model bootstrap and workload-cluster CSVs are committed under `results/metrics/`. Later experiment summary numbers are sourced from successful workflow logs; the original short-retention result archives must be preserved separately or regenerated for full-precision per-VM evidence.
+
 ## Dataset
 
 **GWA-T-12 Bitbrains FastStorage**
@@ -92,15 +98,14 @@ Run the commands below from the repository root. The data and prerequisite files
 
 ## Main experiment commands
 
-Create the 1,139-VM processed array after running the dataset eligibility/audit steps:
+Create the 1,139-VM processed array using the committed eligibility list and split. The split files are already provided and should be reused for exact comparison; the split creation script is optional when reconstructing the split itself:
 
 ```powershell
 python src/data/preprocess_bitbrains_1139vm.py
-python src/data/create_cross_vm_split_1139.py
 python src/evaluation/cross_vm_statistical_baselines_1139.py
 ```
 
-Train the conventional ML and sequence models:
+Train the conventional ML and sequence models in the following order. The LSTM checkpoint supplies the training-only scaler used by iTransformer, TCN, TSMixer and PatchTST:
 
 ```powershell
 python src/models/train_cross_vm_xgboost_1139.py
