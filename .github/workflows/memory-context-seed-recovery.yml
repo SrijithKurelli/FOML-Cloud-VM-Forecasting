@@ -1,0 +1,89 @@
+name: Recover memory TCN context experiment from saved trials
+
+# One initial recovery is triggered by this workflow's addition. Future
+# recovery attempts can be dispatched manually with a completed source run.
+on:
+  push:
+    branches:
+      - dev/final-audit
+    paths:
+      - ".github/workflows/memory-context-seed-recovery.yml"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Run ID containing all 12 successful trial checkpoints"
+        required: true
+        default: "51916169007"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  recover:
+    name: Recover selection and test evaluation without retraining
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SOURCE_TRAINING_RUN_ID: ${{ inputs.source_run_id || '51916169007' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned dependencies and test precision guard
+        run: |
+          python -m pip install numpy==1.26.4 pandas==2.2.3
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python src/models/run_memory_context_seed_matrix_1139.py --self-test
+      - name: Retrieve prepared data from training run
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_TRAINING_RUN_ID }}
+          name: context-seed-prepared
+          path: .
+      - name: Verify original shared inputs
+        run: sha256sum --check results/metrics/context_prepared_sha256.txt
+      - name: Retrieve all original checkpoints and validation metrics
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.SOURCE_TRAINING_RUN_ID }}
+          pattern: context-train-*
+          path: matrix_runs
+          merge-multiple: false
+      - name: Select context on validation only
+        run: |
+          python -u src/models/run_memory_context_seed_matrix_1139.py \
+            --mode select --matrix-dir matrix_runs --epochs 10 --bootstrap-reps 50000
+      - name: Preserve validation selection before test
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-tcn-context-seed-validation
+          path: |
+            results/metrics/memory_context_seed_validation_*.csv
+            results/metrics/memory_context_seed_training_1139_v1.csv
+            results/metrics/memory_context_seed_selection_1139_v1.json
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+      - name: Evaluate only selected context from original saved checkpoints
+        run: |
+          python -u src/models/run_memory_context_seed_matrix_1139.py \
+            --mode test --matrix-dir matrix_runs --epochs 10 --bootstrap-reps 50000
+      - name: Upload final result bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-tcn-context-seed-stability-results
+          path: |
+            results/metrics/memory_context_seed_*.csv
+            results/metrics/memory_context_seed_*.json
+            results/metrics/memory_context_seed_stability_results_1139_v1.zip
+            results/preprocessing_metadata_1139vm_v3.csv
+            results/preprocessing_summary_1139vm_v3.json
+            results/metrics/experiment_dataset_sha256.txt
+            results/metrics/context_prepared_sha256.txt
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true

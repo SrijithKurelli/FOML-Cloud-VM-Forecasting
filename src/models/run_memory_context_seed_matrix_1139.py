@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -24,6 +25,11 @@ HORIZONS = (15, 30, 60)
 PREFIX = "memory_context_seed_"
 SUFFIX = "_1139_v1.csv"
 CHECKSUM = METRICS / "context_prepared_sha256.txt"
+# Data and inverse scaling use float32. Independent CPU runners can differ
+# by a few rounding ULPs; the previous 1e-8 relative / 1e-10 absolute
+# tolerance rejected identical-input baselines (max observed 2.30e-8 GB).
+EWMA_RTOL = 5e-7
+EWMA_ATOL_GB = 5e-8
 
 
 def sha256(path: Path) -> str:
@@ -74,7 +80,7 @@ def assert_trial_grid(
         if group["samples"].nunique() != 1:
             raise ValueError("Matched windows have different sample counts.")
         ewma = group["EWMA_MAE_GB"].to_numpy(float)
-        if not np.allclose(ewma, ewma[0], rtol=1e-8, atol=1e-10):
+        if not np.allclose(ewma, ewma[0], rtol=EWMA_RTOL, atol=EWMA_ATOL_GB):
             raise ValueError("EWMA reference differs across matched trials.")
     if not (frame["model_beats_EWMA"] == (frame["MAE_GB"] < frame["EWMA_MAE_GB"])).all():
         raise ValueError("Inconsistent VM win indicators.")
@@ -197,7 +203,14 @@ def select_trials(parent: Path, epochs: int, reps: int) -> None:
     }
     for name, table in outputs.items():
         table.to_csv(metric_path(name), index=False)
+    ewma_ranges = frame.groupby(["horizon_minutes", "vm_id"])["EWMA_MAE_GB"].agg(["min", "max"])
+    drift = float((ewma_ranges["max"] - ewma_ranges["min"]).max())
+    print(f"Maximum cross-trial EWMA drift: {drift:.12g} GB (float32 tolerance verified)")
     config = {
+        "source_training_run_id": os.environ.get("SOURCE_TRAINING_RUN_ID", os.environ.get("GITHUB_RUN_ID", "local")),
+        "validation_EWMA_matching_rtol": EWMA_RTOL,
+        "validation_EWMA_matching_atol_GB": EWMA_ATOL_GB,
+        "validation_EWMA_max_cross_trial_range_GB": drift,
         "experiment": "memory_tcn_60m_vs_120m_context_multi_seed",
         "feature_set": "all_usage_features", "selected_context_steps": selected,
         "selected_context_minutes": selected * 5, "candidate_context_steps": list(CONTEXTS),
@@ -293,6 +306,10 @@ def self_test() -> None:
     frame = pd.DataFrame(rows)
     valid = assert_trial_grid(frame, "validation", ids, SEEDS, CONTEXTS)
     assert select_on_validation(valid)[0] == 24
+    # Identical float32-input computations on separate CPU runners may differ
+    # in the final rounding digits. Accept tiny drift but reject real drift.
+    near = frame.assign(EWMA_MAE_GB=np.where(frame.index == 0, 0.100000023, 0.10))
+    assert_trial_grid(near, "validation", ids, SEEDS, CONTEXTS)
     tied = valid.assign(MAE_GB=0.09)
     assert select_on_validation(tied)[0] == 12
     for bad in (frame.iloc[:-1], pd.concat([frame, frame.iloc[[0]]]),

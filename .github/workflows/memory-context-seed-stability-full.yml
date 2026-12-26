@@ -1,15 +1,7 @@
 name: Memory TCN context-length multi-seed robustness
 
+# Deliberately manual: code/aggregation fixes should not re-train 12 models.
 on:
-  push:
-    branches:
-      - dev/final-audit
-    paths:
-      - "src/models/run_memory_context_seed_matrix_1139.py"
-      - "src/models/train_memory_context_seed_stability_1139.py"
-      - "src/models/train_memory_context_ablation_1139.py"
-      - "src/models/train_memory_feature_ablation_1139.py"
-      - ".github/workflows/memory-context-seed-stability-full.yml"
   workflow_dispatch:
 
 permissions:
