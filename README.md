@@ -1,18 +1,19 @@
-# Cross-VM Memory Demand Forecasting for Cloud Virtual Machines
+# Cross-VM Memory Demand Forecasting and Proactive Memory Management
 
 A multivariate time-series forecasting study using the Bitbrains GWA-T-12 FastStorage trace. The main question is whether models trained on one group of virtual machines (VMs) can predict future memory demand for different VMs that were not used during training.
 
-Memory usage is the **primary forecasting target**. CPU utilisation is retained as a secondary target so that the project can also examine where machine-learning models do and do not improve on statistical baselines.
+Memory usage is the **primary forecasting target**. CPU utilisation is retained as a secondary target. The downstream extension turns archived forecasts into adaptive hourly peak prediction, empirical uncertainty bounds and trace-replay memory allocation decisions, rather than evaluating forecasting accuracy alone.
 
 ## Quick evaluator verification (no training required)
 
 Use [RUN_INSTRUCTIONS.md](RUN_INSTRUCTIONS.md) for setup, the offline evidence
 check, actual-model smoke test and optional full replay. The repository archives
-all 12 original final-context trial checkpoints and their validation metrics.
+all 12 original final-context trial checkpoints and their validation metrics, plus the full downstream per-VM evidence (losslessly gzip-compressed).
 After installing `requirements-audit.txt`, run:
 
 ```bash
 python src/evaluation/verify_final_submission.py --reproduce-original
+python src/evaluation/verify_resource_management.py
 ```
 
 The course-format-independent [report content plan](reports/REPORT_OUTLINE.md)
@@ -31,6 +32,28 @@ The original six-model bootstrap, workload-cluster analysis and complete multi-s
 - [Paired uncertainty intervals](results/plots/memory_context_uncertainty_1139.png)
 
 Recreate the figures from the committed result CSVs with `python src/evaluation/plot_final_memory_context_1139.py`.
+
+## Forecast-driven memory management (downstream extension)
+
+The [completed resource management experiment](reports/RESOURCE_MANAGEMENT_EXPERIMENT.md) reuses the six archived 120-minute TCNs without retraining. It compares standard EWMA, persistence, a six-seed ensemble, fixed/equal blends and a lightweight decision-tree gate for adaptive TCN–EWMA fusion. The validation VMs are partitioned into disjoint fitting, tuning and calibration groups; candidate selection precedes test evaluation. All methods share non-overlapping hourly test origins (35,627 blocks across 171 VMs). This is a separate eligibility protocol from the original forecasting benchmark.
+
+| Target | Validation-selected method | EWMA MAE (GB) | Selected MAE (GB) | Reduction |
+|---|---|---:|---:|---:|
+| 15-minute endpoint | TCN ensemble | 0.197325 | 0.176061 | 10.78% |
+| 30-minute endpoint | TCN ensemble | 0.228806 | 0.216642 | 5.32% |
+| 60-minute endpoint | TCN ensemble | 0.245029 | 0.231317 | 5.60% |
+| Hourly peak | Adaptive hybrid | 0.415911 | 0.390328 | 6.15% |
+
+For hourly peak demand, the validation-selected adaptive hybrid also reduces MAE by **3.52% versus the TCN ensemble**. Corrected paired-VM bootstrap intervals exclude zero against both EWMA and the ensemble for this peak target; the three endpoint targets select the ensemble, not the hybrid.
+
+The offline allocation simulation uses 32,576 positive-capacity blocks across 162 test VMs. At the primary nominal 95% upper calibration level, the adaptive constant-margin policy uses **4.12% fewer allocated GB-hours and 6.24% fewer excess GB-hours**, with 22.85% fewer resizing operations than calibrated EWMA. Its simulated block shortfall rate is slightly higher (7.28% versus 7.03%), while total shortfall GB-hours decrease by 3.87%. The spread-scaled risk-oriented policy reduces shortfall GB-hours by **44.66%** at the cost of 8.37% more allocated GB-hours. These are distinct operational trade-offs, not actual cloud savings or SLA measurements. Rare high-utilization alerts remain a supplementary analysis; the old test cohort is reused, so this is an exploratory extension rather than independent external confirmation.
+
+- [Forecast comparison](results/plots/resource_management_1139_v1/forecast_comparison.png)
+- [Allocation risk/efficiency trade-off](results/plots/resource_management_1139_v1/allocation_tradeoff.png)
+- [Full numerical evidence, including per-VM tables](results/metrics/resource_management_1139_v1/)
+- [Successful no-retraining experiment](https://github.com/SrijithKurelli/FOML-Cloud-VM-Forecasting/actions/runs/52129645495)
+
+The offline verifier reconstructs the downstream summary tables and corrected VM-level intervals without the large prediction arrays. See the run instructions for replaying the six existing checkpoints or checking the complete result ZIP.
 
 ## Dataset
 
@@ -87,7 +110,8 @@ The analysis reports pooled metrics and macro averages across VMs. Paired VM-lev
 src/
   data/         Dataset audits, preprocessing and VM split creation
   models/       XGBoost and deep-learning model implementations
-  evaluation/   Statistical baselines, evaluation and bootstrap analysis
+  evaluation/   Statistical baselines, evaluation, bootstrap and offline audit
+  management/   Archived-model replay, hybrid inference and allocation simulation
 results/
   metrics/      Dataset diagnostics and model/per-VM metric tables
   plots/        Figures (when generated)

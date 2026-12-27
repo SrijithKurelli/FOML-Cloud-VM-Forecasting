@@ -1,6 +1,6 @@
 # Exploratory extension: cross-VM forecasting to proactive memory management
 
-The final verified forecasting study is preserved on `main`. This extension is isolated on `dev/resource-management`; it does not modify existing forecasts, weights, metrics or training scripts. It evaluates whether frozen TCN predictions can support more useful downstream decisions, rather than presuming that an additional model must improve performance.
+The original verified forecasting study was frozen on `main` before the extension was developed on `dev/resource-management`. The extension leaves the existing forecasts, weights, metrics and training scripts unchanged. It evaluates whether frozen TCN predictions can support more useful downstream decisions, rather than presuming that an additional model must improve performance.
 
 ## Predeclared experiment
 
@@ -27,7 +27,7 @@ python src/management/evaluate_management.py
 python src/management/plot_management.py
 ```
 
-The branch's Actions workflow reuses the original prepared artifact while available. After expiry use the saved ZIP locally. Outputs include aligned hourly predictions, protocol/validation decisions, calibration constants, per-VM and aggregate forecast/allocation tables, alert metrics, paired intervals and exploratory figures. Initially these are uploaded as an Actions artifact; final result evidence will be reviewed before making any submission changes.
+The branch's Actions workflow reuses the original prepared artifact while available. After expiry use the saved ZIP locally. Outputs include aligned hourly predictions, protocol/validation decisions, calibration constants, per-VM and aggregate forecast/allocation tables, alert metrics, paired intervals and exploratory figures. These were uploaded as an Actions artifact; the reviewed original per-VM CSV bytes, summary metrics, protocol and plots are now archived in Git for offline verification.
 
 ## Completed experiment results
 
@@ -65,4 +65,6 @@ Only 135 of 32,576 positive-capacity test blocks (0.414%) cross the 80% hypothet
 
 ### Verification and evidence
 
-The source artifact was downloaded and the original ZIP SHA-256 matched GitHub's recorded digest. Every CSV (including both full per-VM tables) was independently recomputed locally from the exact replay predictions; all matched within relative tolerance 2e-5 and absolute tolerance 1e-7, with exact validation VM partitions and model choices. The full prediction artifact remains separate from Git due to its size. Aggregate tables, protocol, calibration values, paired-VM intervals and the artifact's component checksums are preserved under [results/metrics/resource_management_1139_v1](../results/metrics/resource_management_1139_v1/). Both figures were generated and inspected. Results support adding peak forecasting and risk-aware allocation as our principal exploratory extension; alerts should remain supplementary. The original test cohort is reused, and no real cloud allocation actions or costs were measured.
+The source artifact was downloaded and the original ZIP SHA-256 matched GitHub's recorded digest. Every CSV (including both full per-VM tables) was independently recomputed locally from the exact replay predictions; all matched within relative tolerance 2e-5 and absolute tolerance 1e-7, with exact validation VM partitions and model choices. The complete original artifact ZIP (including the large prediction array) remains separate from Git. Aggregate tables, the original per-VM CSVs in lossless gzip form, protocol, calibration values, paired-VM intervals and the artifact's component checksums are preserved under [results/metrics/resource_management_1139_v1](../results/metrics/resource_management_1139_v1/). Both figures were generated and inspected. Results support adding peak forecasting and risk-aware allocation as our principal exploratory extension; alerts should remain supplementary. The original test cohort is reused, and no real cloud allocation actions or costs were measured.
+
+The submission-grade offline verifier `python src/evaluation/verify_resource_management.py` reconstructs all 28 forecast summary rows, 25 allocation summary rows and 14 corrected paired-VM comparisons from the committed evidence. It verifies both original per-VM CSV byte hashes after decompression, the two committed figures, protocol and source identity, and independently checks group membership and numerical accounting. The full ZIP is optional (pass `--artifact-zip` to verify all component bytes). Alert ranking metrics require the externally backed-up per-window predictions for replay. No training or raw dataset is required for the standard offline verification.
