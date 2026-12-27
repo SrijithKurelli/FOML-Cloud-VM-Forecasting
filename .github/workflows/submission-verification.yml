@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - dev/final-audit
+      - main
     paths:
       - ".github/workflows/submission-verification.yml"
       - "src/**"
