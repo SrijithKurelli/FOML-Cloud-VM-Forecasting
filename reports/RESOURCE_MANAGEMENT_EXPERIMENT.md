@@ -28,3 +28,41 @@ python src/management/plot_management.py
 ```
 
 The branch's Actions workflow reuses the original prepared artifact while available. After expiry use the saved ZIP locally. Outputs include aligned hourly predictions, protocol/validation decisions, calibration constants, per-VM and aggregate forecast/allocation tables, alert metrics, paired intervals and exploratory figures. Initially these are uploaded as an Actions artifact; final result evidence will be reviewed before making any submission changes.
+
+## Completed experiment results
+
+[Successful experiment run 52129645495](https://github.com/SrijithKurelli/FOML-Cloud-VM-Forecasting/actions/runs/52129645495) executed the frozen workflow, verified the source data and all six archived checkpoints, replayed the forecasts, fitted/calibrated the downstream models, generated plots and uploaded the exact result artifact. Forecasting used 35,875 validation hourly blocks and 35,627 test hourly blocks across 171 VMs in each split; allocation/alerting used 32,576 test hourly blocks across 162 VMs with positive capacity. Nine test VMs had no positive capacity on eligible hourly origins. The calibration subset for allocation contained 10,728 blocks across 52 VMs.
+
+### Forecasting results on matched hourly origins
+
+| Target | Validation-selected method | EWMA macro-VM MAE (GB) | Selected MAE (GB) | MAE reduction vs EWMA |
+|---|---|---:|---:|---:|
+| 15-minute endpoint | TCN ensemble | 0.197325 | 0.176061 | 10.78% |
+| 30-minute endpoint | TCN ensemble | 0.228806 | 0.216642 | 5.32% |
+| 60-minute endpoint | TCN ensemble | 0.245029 | 0.231317 | 5.60% |
+| 60-minute peak | Adaptive TCN–EWMA blend | 0.415911 | 0.390328 | 6.15% |
+
+The validation-selected adaptive blend reduces hourly peak MAE by 3.52% relative to the TCN ensemble (0.404571 GB). In the paired VM-level bootstrap with correction across 14 contrasts, the hourly peak MAE reduction intervals are [0.011309, 0.038572] GB versus EWMA and [0.006142, 0.025816] GB versus TCN ensemble. The 15-minute TCN-ensemble versus EWMA interval also excludes zero [0.002348, 0.041077] GB; the 30- and 60-minute endpoint intervals span zero. Adaptive fusion is not the validation-selected method for the three point endpoints and is not a universal forecasting improvement. We retain the frozen original forecasting results separately, because the new non-overlapping hourly block protocol is different.
+
+### Forecast-guided memory allocation — primary nominal 95% upper level
+
+| Simulation policy | Allocated GB-hours | Excess GB-hours | Shortfall GB-hours | Macro-VM block shortfall rate | Resizing operations |
+|---|---:|---:|---:|---:|---:|
+| Observed capacity at origin | 324,277.72 | 303,250.26 | 1.14 | 0.012% | 849 |
+| Calibrated persistence | 59,593.00 | 40,555.54 | 1,991.14 | 7.092% | 8,762 |
+| Calibrated EWMA | 59,723.50 | 40,587.36 | 1,892.46 | 7.029% | 7,090 |
+| Calibrated TCN ensemble | 57,761.75 | 38,748.03 | 2,014.88 | 7.513% | 4,983 |
+| Adaptive blend, constant margin | 57,262.75 | 38,053.46 | 1,819.31 | 7.280% | 5,470 |
+| Adaptive blend, spread-scaled margin | 64,722.25 | 44,740.96 | 1,047.31 | 5.224% | 6,540 |
+
+Compared with equally calibrated EWMA, constant-margin fusion uses 4.12% fewer allocated GB-hours, 6.24% fewer excess GB-hours, 3.87% fewer shortfall GB-hours and 22.85% fewer resizing operations, but its block shortfall rate is 0.251 percentage points higher. The corrected paired interval for the reduction in excess GB-hours per evaluated hour is [0.055820, 0.096844] GB-hours/hour. The spread-scaled approach reduces shortfall GB-hours by 44.66% relative to EWMA at the cost of 8.37% more allocated GB-hours; the corrected paired interval for shortfall reduction per hour is [0.007822, 0.049810]. The actual shortfall rates do not necessarily attain the nominal calibration target. These are two distinct risk/efficiency operating points, not an unconditional improvement on every metric. The 90% and 99% sensitivity points are preserved in the CSV. The observed-capacity reference exhibits very little shortfall and should not be treated as a like-for-like safety target; large allocation reductions relative to that reference sacrifice reliability.
+
+### Prediction uncertainty and alerts
+
+For hourly peak prediction with all 171 test VMs, the adaptive blend's empirical upper coverage improves from 91.71% with a constant margin to 94.03% with seed-spread scaling; two-sided coverage increases from 85.31% to 87.57%, with mean interval width increasing from 0.850 to 1.078 GB. The 95% nominal one-sided level is not a guarantee of 95% realized coverage.
+
+Only 135 of 32,576 positive-capacity test blocks (0.414%) cross the 80% hypothetical utilization threshold. Adaptive peak point forecasts have 96.55% precision, 20.74% recall and F1 0.341; EWMA gives 95.65%, 16.30% and F1 0.278, respectively. Persistence has slightly better F1 (0.382), and EWMA has higher average precision than the adaptive blend (0.360 versus 0.352). Upper-bound alerts produce excessive false positives, so alerting is a secondary limitation/diagnostic, not a recommended deployment policy.
+
+### Verification and evidence
+
+The source artifact was downloaded and the original ZIP SHA-256 matched GitHub's recorded digest. Every CSV (including both full per-VM tables) was independently recomputed locally from the exact replay predictions; all matched within relative tolerance 2e-5 and absolute tolerance 1e-7, with exact validation VM partitions and model choices. The full prediction artifact remains separate from Git due to its size. Aggregate tables, protocol, calibration values, paired-VM intervals and the artifact's component checksums are preserved under [results/metrics/resource_management_1139_v1](../results/metrics/resource_management_1139_v1/). Both figures were generated and inspected. Results support adding peak forecasting and risk-aware allocation as our principal exploratory extension; alerts should remain supplementary. The original test cohort is reused, and no real cloud allocation actions or costs were measured.

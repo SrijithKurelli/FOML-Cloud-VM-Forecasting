@@ -1,0 +1,36 @@
+{
+  "workflow_run_id": 52129645495,
+  "experiment_commit": "82b8a8deae628eabed644549288f272b0683e53d",
+  "artifact_id": 17984242447,
+  "artifact_sha256": "f50a0053833c63b78c5b77f2b36fdb5d211dfe3a55382ba596e3d9afead50407",
+  "artifact_files_sha256": {
+    "metrics/resource_management_1139_v1/alert_summary.csv": "a00e92a00021763377def3e2df18a74ee7ba2d420243142f534006f679a920b8",
+    "metrics/resource_management_1139_v1/allocation_per_vm.csv": "7df9e2f4113afbc9843cdd4c4e98db0a9a719ed6a4f997a1085951a3756b6e57",
+    "metrics/resource_management_1139_v1/allocation_summary.csv": "f72c12594cf1ae005f03936f67acbca44a5a1afbe0fca17ab2fcc6ba4b7993a8",
+    "metrics/resource_management_1139_v1/calibration.csv": "b82d690d274750c89949366277b1b22373442147076c38c029c0639d31803627",
+    "metrics/resource_management_1139_v1/forecast_per_vm.csv": "a4da4f08bb22fb0632f8d24a5ac316831a64e733e740826dd6b64a40dd776cde",
+    "metrics/resource_management_1139_v1/forecast_summary.csv": "4f01a1cdcab1e2657592364dffdb883983f2286defe9359a7716686726a98b6c",
+    "metrics/resource_management_1139_v1/paired_vm_bootstrap.csv": "4634164080b51d3162e8c7c1a75e87a193347230c010faea1be09714695045a9",
+    "metrics/resource_management_1139_v1/protocol.json": "804fbafd19bcee49a923a59007614f41b417f01413a1157e03d79ab6b22af3bc",
+    "plots/resource_management_1139_v1/allocation_tradeoff.png": "1a5755ab9f3f8c3d7546c4175e6a47763e2b9ea9f4fa541396a9c46ca9dcd198",
+    "plots/resource_management_1139_v1/forecast_comparison.png": "464fde93db1f05ef5a8a07cd0754baa3b0807c8ceb1dac444c509d766132ccbd",
+    "predictions/resource_management_blocks_1139_v1.npz": "3e22c978dee6c22dcf8617390c8516804a1507f15d8d86780f0ef9d09a3569f8"
+  },
+  "archive_bytes": 18960387,
+  "local_replay": {
+    "tables": [
+      "forecast_summary.csv",
+      "allocation_summary.csv",
+      "alert_summary.csv",
+      "paired_vm_bootstrap.csv",
+      "forecast_per_vm.csv",
+      "allocation_per_vm.csv",
+      "calibration.csv"
+    ],
+    "matching_tolerance": {
+      "rtol": 2e-05,
+      "atol": 1e-07
+    },
+    "result": "passed; split roles and selected predictors match exactly"
+  }
+}
