@@ -1,0 +1,48 @@
+name: Final VM-level bootstrap and memory workload analysis
+
+on:
+  push:
+    branches:
+      - dev/final-audit
+    paths:
+      - "src/evaluation/final_model_comparison_bootstrap_1139.py"
+      - "src/evaluation/memory_workload_cluster_analysis_1139.py"
+      - "results/metrics/*per_vm_metrics_1139_v3.csv"
+      - "results/cross_vm_split_1139_v3.csv"
+      - "results/cross_vm_split_1139_v3.json"
+      - "results/metrics/cross_vm_baseline_selection_1139_v3.json"
+      - ".github/workflows/final-bootstrap.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev/final-audit
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install analysis dependencies
+        run: python -m pip install --upgrade numpy pandas
+      - name: Run paired VM-level bootstrap
+        run: python src/evaluation/final_model_comparison_bootstrap_1139.py
+      - name: Analyze memory performance by workload-profile cluster
+        run: python src/evaluation/memory_workload_cluster_analysis_1139.py
+      - name: Upload generated metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-memory-analysis-metrics
+          path: |
+            results/metrics/final_model_vs_baseline_bootstrap_1139_v4.csv
+            results/metrics/final_tcn_pairwise_bootstrap_1139_v4.csv
+            results/metrics/memory_workload_cluster_metrics_1139_v1.csv
+            results/metrics/memory_tcn_vs_ewma_cluster_bootstrap_1139_v1.csv
+          if-no-files-found: error

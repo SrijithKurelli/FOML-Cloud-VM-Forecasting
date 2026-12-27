@@ -1,0 +1,20 @@
+{
+  "training": {
+    "context_steps": 12,
+    "context_minutes": 60,
+    "feature_set": "all_usage_features",
+    "target": "memory_usage_gb",
+    "seed": 21,
+    "best_epoch": 4,
+    "best_validation_loss": 0.12995891140408591,
+    "training_seconds": 744.6645059585571,
+    "trainable_parameters": 74060,
+    "training_examples": 389438,
+    "validation_monitor_examples": 108225,
+    "checkpoint": "model.pt"
+  },
+  "epochs_requested": 10,
+  "prepared_manifest_sha256": "7eedc94eac7bbf41d0df9e230b1a06418102b65b030fbe680ddc1584cb26d1f6",
+  "validation_sha256": "f02fdb6e7ccec078aacfba94a0e1ef7ff317258b9f6c77ba27a66ce1fcf043c8",
+  "model_sha256": "0a6e8e40d86d3d5d753bb7cd89d0dd025beb1cb19facd3e4a33d9a165d15694f"
+}

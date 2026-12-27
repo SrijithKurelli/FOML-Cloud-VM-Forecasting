@@ -1,0 +1,315 @@
+name: Memory TCN context-length multi-seed robustness
+
+# Deliberately manual: code/aggregation fixes should not re-train 12 models.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Prepare and verify shared dataset
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned preprocessing and model-test dependencies
+        run: |
+          python -m pip install numpy==1.26.4 pandas==2.2.3
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Compile and smoke-test experiment
+        run: |
+          python -m py_compile src/models/run_memory_context_seed_matrix_1139.py src/models/train_memory_context_seed_stability_1139.py src/models/train_memory_context_ablation_1139.py src/models/train_memory_feature_ablation_1139.py
+          python src/models/run_memory_context_seed_matrix_1139.py --self-test
+          python src/models/train_memory_context_seed_stability_1139.py --self-test
+          python src/models/train_memory_context_ablation_1139.py --self-test
+          python src/models/train_memory_feature_ablation_1139.py --self-test
+
+      - name: Preserve committed preprocessing and baseline references
+        run: |
+          mkdir -p /tmp/foml-reference
+          cp results/preprocessing_metadata_1139vm_v3.csv /tmp/foml-reference/
+          cp results/metrics/cross_vm_statistical_metrics_1139_v3.csv /tmp/foml-reference/
+
+      - name: Download and validate Bitbrains FastStorage trace
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=/tmp/gwa_t_12_fastStorage.zip
+          extract_dir=/tmp/gwa_t_12_fastStorage
+          raw_dir=data/raw/bitbrains/fastStorage/2013-8
+
+          mirror_url="https://zenodo.org/records/23655756/files/bitbrains%20dataset.zip?download=1"
+          mirror_md5="d6fe046de6fd72d13d00b733c3ffd32e"
+          official_url="https://atlarge-research.com/gwa-traces/gwa_t_12_fastStorage.zip"
+
+          archive_is_valid() {
+            local url="$1"
+            local expected_md5="$2"
+            rm -f "$archive"
+            echo "Attempting dataset source: $url"
+
+            if ! curl --fail --location --silent --show-error \
+              --connect-timeout 20 --max-time 300 \
+              --retry 2 --retry-all-errors --retry-delay 3 \
+              "$url" --output "$archive"; then
+              echo "Download failed for: $url"
+              return 1
+            fi
+
+            if [ -n "$expected_md5" ]; then
+              if ! echo "$expected_md5  $archive" | md5sum --check -; then
+                echo "Mirror checksum verification failed."
+                return 1
+              fi
+            fi
+
+            if ! unzip -tq "$archive"; then
+              echo "Downloaded file is not a valid ZIP archive."
+              return 1
+            fi
+
+            local csv_count
+            csv_count=$(unzip -Z1 "$archive" | grep -Eic '[.]csv$' || true)
+            echo "CSV files in archive: $csv_count"
+            if [ "$csv_count" -ne 1250 ]; then
+              echo "Archive does not contain the expected 1,250 FastStorage VM CSVs."
+              return 1
+            fi
+            return 0
+          }
+
+          if archive_is_valid "$mirror_url" "$mirror_md5"; then
+            source_name="Zenodo mirror (MD5 verified)"
+          elif archive_is_valid "$official_url" ""; then
+            source_name="official GWA-T-12 source"
+          else
+            echo "Neither source supplied a valid 1,250-CSV FastStorage archive."
+            exit 1
+          fi
+
+          echo "Validated archive source: $source_name"
+          sha256sum "$archive" | tee results/metrics/experiment_dataset_sha256.txt
+
+          mkdir -p "$extract_dir" "$raw_dir"
+          unzip -q "$archive" -d "$extract_dir"
+
+          mapfile -d '' csv_files < <(
+            find "$extract_dir" -type f -iname '*.csv' -print0
+          )
+          if [ "${#csv_files[@]}" -ne 1250 ]; then
+            echo "Expected 1,250 extracted CSV files; found ${#csv_files[@]}."
+            exit 1
+          fi
+
+          for source_file in "${csv_files[@]}"; do
+            cp "$source_file" "$raw_dir/$(basename "$source_file")"
+          done
+
+          copied=$(find "$raw_dir" -maxdepth 1 -type f -iname '*.csv' | wc -l)
+          if [ "$copied" -ne 1250 ]; then
+            echo "Expected 1,250 unique CSV basenames, found $copied."
+            exit 1
+          fi
+          echo "Prepared $copied raw VM files."
+
+      - name: Reconstruct the committed 1,139-VM processed dataset
+        run: python src/data/preprocess_bitbrains_1139vm.py
+
+      - name: Verify reconstructed data against committed preprocessing audit
+        run: |
+          python - <<'PY'
+          import pandas as pd
+
+          expected = pd.read_csv(
+              "/tmp/foml-reference/preprocessing_metadata_1139vm_v3.csv"
+          ).sort_values("vm_id").reset_index(drop=True)
+          actual = pd.read_csv(
+              "results/preprocessing_metadata_1139vm_v3.csv"
+          ).sort_values("vm_id").reset_index(drop=True)
+
+          if list(actual.columns) != list(expected.columns):
+              raise SystemExit("Preprocessing metadata columns changed.")
+          if len(actual) != 1139 or len(expected) != 1139:
+              raise SystemExit(
+                  f"Expected 1,139 metadata rows; got {len(actual)}."
+              )
+
+          pd.testing.assert_frame_equal(
+              actual,
+              expected,
+              check_dtype=False,
+              check_exact=False,
+              rtol=1e-8,
+              atol=1e-9,
+          )
+          print(
+              "PASS: all 1,139 VM preprocessing audit rows match the "
+              "committed reference."
+          )
+          PY
+
+      - name: Recreate validation-selected baselines and exact evaluation masks
+        run: python src/evaluation/cross_vm_statistical_baselines_1139.py
+
+      - name: Verify regenerated baselines against committed results
+        run: |
+          python - <<'PY'
+          import pandas as pd
+
+          keys = ["split", "target", "horizon_minutes", "model"]
+          expected = pd.read_csv(
+              "/tmp/foml-reference/cross_vm_statistical_metrics_1139_v3.csv"
+          ).sort_values(keys).reset_index(drop=True)
+          actual = pd.read_csv(
+              "results/metrics/cross_vm_statistical_metrics_1139_v3.csv"
+          ).sort_values(keys).reset_index(drop=True)
+
+          pd.testing.assert_frame_equal(
+              actual,
+              expected,
+              check_dtype=False,
+              check_exact=False,
+              rtol=1e-7,
+              atol=1e-8,
+          )
+          print(
+              "PASS: regenerated validation/test statistical baseline "
+              "metrics match all committed reference rows."
+          )
+          PY
+
+
+      - name: Hash the exact shared inputs
+        run: |
+          sha256sum data/processed/bitbrains_faststorage_1139vm_v3.npz \
+            results/predictions/cross_vm_eval_windows_1139_v3.npz \
+            results/cross_vm_split_1139_v3.json \
+            results/metrics/cross_vm_tcn_per_vm_metrics_1139_v3.csv \
+            results/metrics/experiment_dataset_sha256.txt \
+            > results/metrics/context_prepared_sha256.txt
+      - name: Publish verified prepared dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: context-seed-prepared
+          path: |
+            data/processed/bitbrains_faststorage_1139vm_v3.npz
+            results/predictions/cross_vm_eval_windows_1139_v3.npz
+            results/metrics/experiment_dataset_sha256.txt
+            results/metrics/context_prepared_sha256.txt
+            results/preprocessing_metadata_1139vm_v3.csv
+            results/preprocessing_summary_1139vm_v3.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+          overwrite: true
+
+  train:
+    name: Train seed ${{ matrix.seed }} / ${{ matrix.context_steps }} steps
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        seed: [7, 21, 42, 84, 123, 2026]
+        context_steps: [12, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned model dependencies
+        run: |
+          python -m pip install numpy==1.26.4 pandas==2.2.3
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Retrieve identical prepared data
+        uses: actions/download-artifact@v4
+        with:
+          name: context-seed-prepared
+          path: .
+      - name: Verify shared input hashes
+        run: sha256sum --check results/metrics/context_prepared_sha256.txt
+      - name: Train one matched trial and evaluate validation only
+        run: |
+          python -u src/models/run_memory_context_seed_matrix_1139.py \
+            --mode train --seed ${{ matrix.seed }} --context-steps ${{ matrix.context_steps }} \
+            --epochs 10 --matrix-dir matrix_runs
+      - name: Save successful trial checkpoint and validation results
+        uses: actions/upload-artifact@v4
+        with:
+          name: context-train-${{ matrix.seed }}-${{ matrix.context_steps }}
+          path: |
+            matrix_runs/context-train-${{ matrix.seed }}-${{ matrix.context_steps }}/validation.csv
+            matrix_runs/context-train-${{ matrix.seed }}-${{ matrix.context_steps }}/training.json
+            matrix_runs/context-train-${{ matrix.seed }}-${{ matrix.context_steps }}/model.pt
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+
+  select-and-evaluate:
+    name: Select context on validation and evaluate selected context
+    needs: [prepare, train]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned evaluation dependencies
+        run: |
+          python -m pip install numpy==1.26.4 pandas==2.2.3
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Retrieve identical prepared data
+        uses: actions/download-artifact@v4
+        with:
+          name: context-seed-prepared
+          path: .
+      - name: Verify shared input hashes
+        run: sha256sum --check results/metrics/context_prepared_sha256.txt
+      - name: Retrieve all 12 independent validation/checkpoint artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: context-train-*
+          path: matrix_runs
+          merge-multiple: false
+      - name: Fix context using validation-only results
+        run: |
+          python -u src/models/run_memory_context_seed_matrix_1139.py \
+            --mode select --matrix-dir matrix_runs --epochs 10 --bootstrap-reps 50000
+      - name: Preserve validation evidence and context selection before test
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-tcn-context-seed-validation
+          path: |
+            results/metrics/memory_context_seed_validation_*.csv
+            results/metrics/memory_context_seed_training_1139_v1.csv
+            results/metrics/memory_context_seed_selection_1139_v1.json
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+      - name: Evaluate only the validation-selected context across all six seeds
+        run: |
+          python -u src/models/run_memory_context_seed_matrix_1139.py \
+            --mode test --matrix-dir matrix_runs --epochs 10 --bootstrap-reps 50000
+      - name: Publish complete multi-seed context results and reproducibility metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory-tcn-context-seed-stability-results
+          path: |
+            results/metrics/memory_context_seed_*.csv
+            results/metrics/memory_context_seed_*.json
+            results/metrics/memory_context_seed_stability_results_1139_v1.zip
+            results/preprocessing_metadata_1139vm_v3.csv
+            results/preprocessing_summary_1139vm_v3.json
+            results/metrics/experiment_dataset_sha256.txt
+            results/metrics/context_prepared_sha256.txt
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
