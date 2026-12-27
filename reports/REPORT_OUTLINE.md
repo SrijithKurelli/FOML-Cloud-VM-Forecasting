@@ -2,7 +2,7 @@
 
 This is a working content outline to adapt to the professor's final template.
 The numerical evidence, source runs, tables and limitations are preserved in
-[FINAL_AUDIT.md](FINAL_AUDIT.md). Do not claim this is the final submitted report.
+[FINAL_AUDIT.md](FINAL_AUDIT.md) and [RESOURCE_MANAGEMENT_EXPERIMENT.md](RESOURCE_MANAGEMENT_EXPERIMENT.md). Do not claim this is the final submitted report.
 
 ## Research question and contribution
 
@@ -11,8 +11,7 @@ unseen VM workloads at 15-, 30- and 60-minute horizons? Compare simple
 statistical predictors with cross-VM learned models and investigate
 feature/context choices using controlled comparisons. The primary target is
 memory usage; CPU is a secondary negative result that clarifies the scope.
-The contribution is an empirical, reproducible comparison and a
-validation-selected memory-specific TCN, not a newly invented architecture.
+The contribution is an empirical, reproducible comparison, a validation-selected memory-specific TCN, and a lightweight adaptive forecasting-to-resource-management pipeline. We propose the decision-tree fusion and simulated allocation approach; the base TCN and other standard architectures are existing model families.
 
 ## Data and preprocessing
 
@@ -41,6 +40,10 @@ both 12- and 24-step histories at six identical seeds with common
 24-step eligible windows. Choose context from the mean validation
 macro-VM MAE before testing the selected context.
 
+### Downstream pipeline
+
+Replay all six archived 120-minute TCNs on aligned, non-overlapping hourly blocks; compare the six-seed mean trajectory with EWMA, persistence, fixed/equal blends and a shallow decision-tree convex gate. Divide validation VMs into 57 fit, 57 tune and 57 calibration VMs; test cohort remains fixed. Predict endpoints and hourly peak separately; select candidates by tune macro-VM MAE. Fit empirical residual bounds with constant or seed-spread-normalized margins. Simulate a fixed hourly allocation, rounded in 0.25 GB increments; compare calibrated methods and observed capacity. Only positive capacity records enter allocation/alerting. Report resource consumption and excess/shortfall GB-hours, resizing and shortfall rate; analyze 90%, 95% and 99% nominal calibration levels with 95% as primary. Alerting is supplementary.
+
 ## Results and evidence
 
 1. Original benchmark: report pooled MAE reductions relative to EWMA for all
@@ -65,14 +68,33 @@ macro-VM MAE before testing the selected context.
    misrepresent consistent observed reductions as population significance.
 6. CPU: the original learned models do not beat persistence in MAE;
    present as secondary evidence, not failed primary memory methodology.
+7. Downstream on 35,627 hourly blocks from 171 test VMs: validation-selected
+   TCN ensemble endpoint MAE reductions vs EWMA 10.78%, 5.32%, 5.60%.
+   Adaptive hybrid selected for peak forecast (MAE 0.390328 GB vs EWMA
+   0.415911 GB and ensemble 0.404571 GB): 6.15% and 3.52% reductions,
+   respectively; corrected paired intervals exclude zero for both peak contrasts.
+   Do not directly compare this block protocol to the original dense-window MAEs.
+8. Allocation using 32,576 blocks from 162 positive-capacity VMs: at nominal
+   95% calibration, constant-margin adaptive fusion reduces allocated/excess
+   GB-hours by 4.12%/6.24%, resizing operations by 22.85%, and shortfall
+   GB-hours by 3.87% versus calibrated EWMA; block shortfall frequency rises
+   from 7.03% to 7.28%. The spread-scaled approach reduces shortfall GB-hours
+   by 44.66% while allocating 8.37% more. Show the risk/efficiency trade-off,
+   not unconditional superiority. Allocation is simulated, unconstrained by
+   real host capacity and based on observed usage rather than unmet demand.
+9. Uncertainty: empirical all-VM peak upper coverage improves from 91.71%
+   to 94.03% with spread scaling, with wider intervals. Alerts are rare
+   (135 positive blocks); adaptive point forecasts improve recall vs EWMA
+   but persistence has better F1, and upper bounds produce many false alerts.
+   Include as a secondary limitation, not a deployment claim.
 
 ## Figures and statistical analysis
 
-Use the three regenerated context plots in `results/plots/`. Cite the
+Use the three regenerated context plots and the two downstream figures in `results/plots/`. Cite the
 original six-model and ablation tables in the audit; keep pooled versus
 macro-VM MAE clearly distinct. Use 50,000 paired bootstrap repetitions with
 VM resampling, hierarchical seed/VM resampling for the robustness studies,
-and family-specific Bonferroni corrections. The held-out VMs remain a same-source,
+and family-specific Bonferroni corrections. For downstream, use the predeclared 10,000-repetition paired VM bootstrap and correction across the 14 planned contrasts. The held-out VMs remain a same-source,
 historical cohort and were reused during exploratory extensions.
 
 ## Conclusion and limitations
@@ -80,17 +102,18 @@ historical cohort and were reused during exploratory extensions.
 Memory forecasting with a learned temporal model yields consistent
 observed average improvement over EWMA in this cohort across seeds.
 The alternative longer historical context improves matched validation MAE
-at each tested horizon. Test only the validation-selected context.
+at each tested horizon. Test only the validation-selected context. The extension demonstrates a useful peak-demand hybrid and the practical risk/efficiency trade-off of forecast-driven allocation.
 Limitations: fixed historical cloud trace, same-source VM/profile split,
 test cohort reuse between research iterations, heterogeneous workloads,
 missing windows, and uncertainty of generalization beyond this trace.
-Future work: independent provider/time cohorts and prospective validation.
+Future work: independent provider/time cohorts, host-constrained scheduling, resize latency/cost, independently calibrated uncertainty and prospective validation.
 
 ## Reproducibility and sources to include in the final bibliography
 
 - Official Bitbrains GWA-T-12 dataset description:
   https://atlarge-research.com/gwa-t-12/
-- Full experimental configuration and provenance in FINAL_AUDIT.md.
+- Full experimental configurations and provenance in FINAL_AUDIT.md and RESOURCE_MANAGEMENT_EXPERIMENT.md.
+- No-training verifier and original compressed per-VM downstream tables in the repository.
 - Archived 12 training trial artifacts and exact final metrics.
 - Cite the original publications for the six standard ML architectures,
   EWMA and bootstrap methods using verified bibliographic details when

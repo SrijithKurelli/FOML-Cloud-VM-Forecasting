@@ -1,5 +1,7 @@
 # Final experiment audit and submission status
 
+**Downstream follow-up.** This audit preserves the original forecasting experiments. The subsequent [resource management experiment](RESOURCE_MANAGEMENT_EXPERIMENT.md) adds six-checkpoint replay, a validation-selected peak hybrid, empirical uncertainty bounds and an offline allocation study. See its exact results, separate block protocol, limitations and no-training verifier.
+
 Audit date: 2026-12-26. Source branch: `dev/final-audit`. Initial audit at commit
 `26fe330f742f270ab9e3b7f71a2d97c55491d2a9`, updated after the completed
 parallel context experiment and recovery at commit `f31c18531f0596f77e1d110b1b375bfe1444b5c7`.
@@ -213,8 +215,7 @@ tables, and internal result ZIP consistency. The three figures in
   available. The final matched-context result files are now committed.
 - The final course-specific report and submission instructions remain pending. The format-independent report outline and TA run instructions are included.
   The final matched-context figures are committed; verify all requirements,
-  prepare the report and final code package, and keep main unchanged until
-  submission branch approval.
+  prepare the final course-format report and code package. Preserve the original frozen evidence when integrating the downstream extension.
 
 ## Reproduction from repository root
 
